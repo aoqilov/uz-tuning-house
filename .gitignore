@@ -1,0 +1,7 @@
+node_modules
+dist
+# asl (siqilmagan) modellar — katta va litsenziyali
+/models/
+# foydalanuvchi tashlaydigan fayllar (ishlab bo'lingach models/ ga ko'chadi)
+/kiruvchi/*
+!/kiruvchi/README.md

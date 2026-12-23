@@ -1,0 +1,26 @@
+---
+name: mashina-qoshish
+description: Saytga yangi mashinaning 3D modelini qo'shish (Cobalt, Gentra, Nexia, Lacetti, Spark, Damas va boshqalar). Foydalanuvchi butun mashina modelini tashlasa yoki "shu mashinani qo'sh" desa ishlating. Alohida detal uchun — detal-qoshish.
+---
+
+# Mashina qo'shish
+
+Foydalanuvchiga o'zbekcha javob bering. `.zip` ni `kiruvchi/` ichida yangi bo'sh papkaga oching, ichidagi dasturlarni ishga tushirmang.
+
+1. **Tekshirish:** `npm run model:inspect -- "kiruvchi/fayl.glb"`. Material va node nomlari, qismlar ajratilganmi, litsenziya.
+2. **Siqish:** `npm run car:add -- "kiruvchi/fayl.glb" --id cobalt --uzunlik 4.479` (haqiqiy zavod uzunligi, metr).
+   Asl fayl `models/<id>/` da saqlanadi, saytdagisi `public/models/<id>.glb`. 7 MB va 400 ming uchburchakdan oshmasin.
+3. **Sozlama:** buyruq chiqargan namunani `src/data.js` ga yozing, `CARS` dagi "3D MODEL KERAK" qatorini shunga almashtiring.
+   Namuna sifatida `MALIBU` ga qarang. Taxmin qilingan nomlarni tekshiring.
+4. **Suratga olish:** `npm run model:shot -- --car cobalt --view home,part_side,part_rear,plate,plate_rear,interior --set '{"paint":"#b5121b"}'`,
+   chiqqan rasmni Read bilan ko'ring. Tekshiring:
+   - oldi to'g'ri tomondami (`normalize.flip`), g'ildiraklar yerdami va to'rttasi ham aylanish markazidami;
+   - bo'yoq faqat kuzovga tushganmi; oyna, fara, orqa chiroq to'g'ri topilganmi; asl nomer yashiringanmi;
+   - nomerlar joyidami (`plates`), kamera burchaklari (`views`);
+   - podveska: `--set '{"drop":5,"camber":4}'`.
+5. **Detallar:** `npm run model:check` universal detallardan qaysi biri moslanmaganini aytadi.
+   Har biriga `npm run part:fit -- <id> --cars cobalt`, keyin `detal-qoshish` skill'idagi 4-bosqich.
+6. **Yakun:** `npx vite build --outDir D:/tn-temp/dist-parts --emptyOutDir`, README → "Modellar va litsenziyalar" ga qator.
+
+Hozircha faqat BYD'da bor va kontur/o'lchamlari unga xos: ochiladigan eshiklar (`doors`), tiniq salon (`cabin`), disk o'lchami (`wheelKit`).
+Bularni boshqa mashinaga o'z-o'zidan yoqmang; kerak bo'lsa alohida ish sifatida taklif qiling.

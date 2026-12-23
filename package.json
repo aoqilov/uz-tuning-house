@@ -1,0 +1,40 @@
+{
+  "name": "uz-tuning-house",
+  "version": "0.1.0",
+  "private": true,
+  "description": "O'zbek mashinalari uchun 3D tuning-house (React Three Fiber demo)",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "optimize:byd": "node tools/split-bumper.mjs models/2024_byd_seal_u_dm-i.glb models/byd-seal-u-split.glb && gltf-transform optimize models/byd-seal-u-split.glb public/models/byd-seal-u.glb --compress draco --texture-compress webp --texture-size 2048 --flatten false --join false --simplify false --instance false --palette false",
+    "kits:byd": "node tools/blender/run.mjs make_byd_kits.py -- models/byd-seal-u-split.glb models/byd-kits-raw.glb && gltf-transform optimize models/byd-kits-raw.glb public/models/byd-kits.glb --compress draco --texture-compress false --prune-attributes false --flatten false --join false --simplify false --instance false --palette false",
+    "salon:byd": "node tools/blender/run.mjs split_byd_interior.py -- models/2024_byd_seal_u_dm-i.glb models/byd-salon-raw.glb blend=models/byd-salon.blend && npm run optimize:byd-salon",
+    "optimize:byd-salon": "gltf-transform webp models/byd-salon-raw.glb models/byd-salon-webp.glb --quality 92 --effort 90 && gltf-transform optimize models/byd-salon-webp.glb public/models/byd-seal-u-salon.glb --compress draco --texture-compress false --texture-size 2048 --flatten false --join false --simplify false --instance false --palette false",
+    "seats:byd": "node tools/seat-map.mjs models/byd-seats-2048.png public/models/byd-seats.webp",
+    "steering:byd": "node tools/blender/run.mjs make_byd_steering.py -- models/byd-steering-raw.glb blend=models/byd-steering.blend && gltf-transform draco models/byd-steering-raw.glb public/models/byd-steering.glb --quantize-position 14 --quantize-normal 12 --quantize-texcoord 14",
+    "optimize:malibu": "gltf-transform optimize models/malibu/2019_chevrolet_malibu_ls_sedan.glb public/models/malibu.glb --compress draco --texture-compress webp --texture-size 2048 --flatten false --join false --simplify false --instance false --palette false",
+    "model:inspect": "node tools/model/inspect.mjs",
+    "part:add": "node tools/model/add-part.mjs",
+    "part:fit": "node tools/model/add-part.mjs fit",
+    "car:add": "node tools/model/add-car.mjs",
+    "model:shot": "node tools/model/shot.mjs",
+    "model:check": "node tools/model/check.mjs"
+  },
+  "dependencies": {
+    "@react-three/drei": "^10.7.9",
+    "@react-three/fiber": "^9.8.2",
+    "@react-three/postprocessing": "^3.2.2",
+    "postprocessing": "^6.39.6",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "three": "~0.187.0",
+    "zustand": "^5.1.1"
+  },
+  "devDependencies": {
+    "@gltf-transform/cli": "^4.5.1",
+    "@vitejs/plugin-react": "^5.2.0",
+    "vite": "^7.3.8"
+  }
+}

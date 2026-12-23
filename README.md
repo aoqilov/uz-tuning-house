@@ -1,0 +1,253 @@
+# UZ Tuning House — 3D konfigurator (demo)
+
+React Three Fiber asosidagi mashina tuning demo: bo'yoq (yaltiroq, metallik, mat, perlamutr, xameleon), disklar, old bamper to'plamlari, tonirovka, podveska (pasaytirish, camber, kenglik), neon, dvigatel/shina statlari, so'mdagi smeta, foto rejim, "Mashina tanlash" ekrani, besh xil muhit (Underground zali, neon garaj, uy garaji, studiya, shom) va havola orqali ulashish.
+
+## Ishga tushirish
+
+```bash
+npm install
+npm run dev      # http://localhost:5173
+npm run build    # production build → dist/
+```
+
+## Tuzilma
+
+```
+public/models/      GLB mashina modellari (+ soya teksturasi)
+public/draco/       Draco dekoder (siqilgan GLB uchun, internet kerak emas)
+src/data.js         Mashinalar, ranglar, narxlar, statlar, kamera burchaklari
+src/store.js        Holat (zustand) + URL orqali ulashish
+src/scene/Car.jsx   Modelni yuklash, materiallar, podveska, neon, faralar
+src/scene/CabinDetail.jsx, cabin.js  BYD salonining tiniq detallari (ekran, deflektor, selektor, eshiklar)
+src/scene/salon.js  Salon zonalarini bo'yash shaderi
+src/scene/Garage.jsx  Muhitlar: yorug'lik (Lightformer), aks ettiruvchi pol, neon fon, shift, logo, pol belgilari
+src/scene/HomeGarage.jsx  "Uy garaji" xonasi — devorlar, rolstavni, ish stoli, javon (hammasi kodda)
+src/scene/UndergroundHall.jsx  "Underground" zali — podium, ustunlar, katakli pol, shinalar (hammasi kodda)
+src/ui/CarSelect.jsx  "Mashina tanlash" ekrani
+src/scene/Scene.jsx   Canvas, kamera animatsiyasi, Bloom/ToneMapping
+src/ui/Hud.jsx      Interfeys (menyu, panellar, statlar, smeta)
+tools/split-bumper.mjs  Old bamperni kuzovdan ajratish (gltf-transform, Blender'siz)
+tools/blender/      Blender skriptlari (salonni zonalarga ajratish, bamper to'plamlari)
+```
+
+## Sketchfab modelini qo'shish (Blender'siz)
+
+BYD Song Plus shu yo'l bilan qo'shilgan:
+
+1. Sketchfab'dan **GLB (2k)** yuklab, `models/` papkasiga qo'ying (asl fayl — git'ga kirmaydi).
+2. Siqish (nomlar va qismlar saqlanadi): `npm run optimize:byd` (boshqa model uchun shu buyruqni nusxalang).
+   28 MB → 2 MB (Draco geometriya + WebP teksturalar). BYD uchun buyruq avval old bamperni kuzovdan ajratadi
+   (pastdagi "Old bamper to'plamlari" bo'limiga qarang).
+3. `src/data.js` → `CARS` ga konfiguratsiya qo'shing. Qismlarni **material nomi** bo'yicha ko'rsatish mumkin:
+   ```js
+   parts: { body: { mats: ['CarPaint'] }, rims: { mats: ['Chrome_Rim'] }, glass: { nodes: [/^f_glss_\d+$/] } }
+   normalize: { length: 4.775, flip: true }   // masshtab (metr) va yo'nalish avtomatik to'g'rilanadi
+   wheels: { split: ['tire', 'Chrome_Rim', ...], hub: 'tire' } // 4 g'ildirak bitta mesh'da bo'lsa
+   ```
+   Material va node nomlarini bilish uchun modelni https://gltf.report da ochib ko'ring.
+
+Havola bilan to'g'ridan-to'g'ri ochish: `?mashina=ferrari&bolim=interior`, aniq kamera burchagi bilan: `?bolim=interior&kamera=salon_doors`.
+
+## Salon zonalari (Blender)
+
+BYD modelida butun salon bitta 512 px tekstura atlasidagi bitta mesh edi. Uni Blender skripti
+**10 ta zonaga** ajratadi va har birini alohida bo'yash mumkin bo'ladi:
+
+| Zona | Nima kiradi |
+|---|---|
+| `seats` (+ `inserts`) | o'rindiqlar, bosh tayanchlari; och o'rtasi alohida rang (shader qatlami) |
+| `dash` | old panel: ust, old yuza, pastki qism, asboblar qopqog'i |
+| `doors` | eshik panellari (yon devorlar) |
+| `console` | markaziy konsol, tirsaktayanch |
+| `steering` | rul (saytda o'rniga alohida model qo'yiladi — "Rul" bo'limiga qarang) |
+| `headliner` | shift va ustunlar |
+| `floor` | pol gilami, yukxona |
+| `trim` | bezak chizig'i, deflektorlar |
+| `screens`, `misc` | ekranlar (nur chiqaradi), ko'zgu/rul ustuni — o'zgarmaydi |
+
+```bash
+npm run salon:byd   # Blender (oynasiz) → models/byd-salon-raw.glb + models/byd-salon.blend → public/models/byd-seal-u-salon.glb (~585 KB)
+```
+
+### O'rindiqlar — alohida 2048 px tekstura (`hd=seats:2048`)
+
+Atlasda o'rindiqlarga ~512×200 px tegadi, yaqindan qaraganda xira va JPEG bloklari ko'rinadi. Skript o'rindiq
+zonasiga alohida tekstura yasaydi:
+
+1. Choklardagi takror vertekslar birlashtiriladi (asl normallar qaytariladi, yorug'likda dog' chiqmaydi), UV orollari
+   butun 2048² maydonga qayta joylanadi — piksel zichligi ~4.6 barobar.
+2. Atlas Cycles bilan yangi UV'ga "bake" qilinadi (bikubik).
+3. Tozalash: guided filter (JPEG shovqini/bloklari silliqlanadi, chegaralar saqlanadi), tikuv chiziqlari DoG bilan
+   qayta chuqurlashtiriladi, yengil keskinlashtirish.
+4. **Alfa kanal = och qatlam niqobi** (`0.5 + 0.5·niqob`, silliqlangan). Shader `uMaskA` bilan niqobni pikseldan emas,
+   alfadan oladi — bo'yalganda vstavka/yon qism chegarasi bloklarga bo'linmaydi. `refBase/refLight` shu niqob bo'yicha
+   qayta hisoblanadi, `uvScale` (1 UV birligi necha metr) yoziladi.
+5. Saytda charm donachalari — kodda yasalgan normal xarita (`salon.js` → `leatherNormal`, `GRAIN_MM`), teksturaga
+   "chizilmaydi", yorug'likka javob beradi.
+
+Boshqa zona uchun: `hd=seats:2048,doors:1024`. Siqish tartibi muhim: avval `gltf-transform webp --quality 92`, keyin
+`optimize --texture-compress false` (aksincha qilinsa Draco tushib qoladi, standart WebP sifati esa teksturani xiralashtiradi).
+Manba atlasi baribir 512 px — yangi detal (masalan, haqiqiy charm teshikchalari) kerak bo'lsa, `models/byd-seats-2048.png`
+ni qo'lda yoki AI-upscale bilan qayta chizib, Blender'da `int_seats_hd` materialiga qo'yish mumkin.
+
+- Skript `tools/blender/split_byd_interior.py` meshni bo'laklarga (loose parts) va UV orollariga ajratadi, keyin
+  joylashuv/normal/UV hududi bo'yicha zonalarni aniqlaydi. Qoidalar fayl ichida — boshqa model uchun shularni o'zgartirasiz.
+- Har bir zonaga tekstura o'rtacha yorqinligi (`refBase`, `refLight`) yoziladi. Saytdagi shader rangni shu nisbatda
+  qo'llaydi, shuning uchun choklar, burmalar va teshikchalar bo'yalganda ham saqlanadi.
+- Tekshirish uchun rangli rasmlar: skriptga `render=papka` argumentini qo'shing.
+- Qo'lda tuzatish: `models/byd-salon.blend` ni oching, **SALON** kolleksiyasidagi `int_*` obyektlar orasida
+  yuzalarni ko'chiring (Edit Mode → P → Selection, keyin Ctrl+J). Keyin faqat shu obyektlarni tanlab,
+  glTF (+Y up, "Custom Properties" yoqilgan) qilib `models/byd-salon-raw.glb` ga eksport qiling va `npm run optimize:byd-salon`.
+- Blender topilmasa: `BLENDER` muhit o'zgaruvchisiga `blender.exe` yo'lini yozing.
+
+Yangi zona yoki rang qo'shish: `src/data.js` → `SALON_ZONES`, `SALON_COLORS`, `SALON_PRESETS`, mashinaning `zones`
+va `views.salon_*` (kamera).
+
+## Tiniq salon (BYD)
+
+Modeldagi salon 512 px rasm bilan qoplangan, shuning uchun ekran, tugmalar va deflektorlar xira edi. Endi ular kodda
+yasaladi (`src/scene/cabin.js` — chizma va materiallar, `CabinDetail.jsx` — geometriya, `doors.js` — hajmli eshik panellari): markaziy ekran, asboblar paneli,
+deflektor, kristall selektor, stakan joylari, rul tugmalari, eshik paneli, tirsaklik tikuvi. Yo'lovchi oldidagi nurli
+chiziqlar ambient rangida yonadi. Ko'rinish uchun mo'ljal — haqiqiy BYD Seal U saloni; begona model yoki uning rasmi ishlatilmagan.
+
+- `src/data.js` → mashinaning `cabin` ro'yxati: shu zonalarning zavod rangi `zoneStock` dan bo'yaladi.
+- Yangi zonalar: `lower` (panelning pastki yarmi, konsol yonlari, eshikning och qismi), `piping` (kant va tikuv).
+  Panel va konsol yuklashda bo'laklarga ajratiladi (`Car.jsx` → `prepareCabin`).
+
+### O'rindiqlar
+
+Modeldagi o'rindiqlar yashiriladi, o'rniga kodda yasalgan hajmli o'rindiqlar qo'yiladi: `src/scene/seatGeometry.js` (yostiqlar shakli —
+`FRONT`, `REAR`, `MIDDLE`; choklar, kant, tikuv yo'llari), `Seats.jsx` (sahna, asos, kamar qulfi). O'lchamlar asl modeldan olingan.
+Eski tekstura (`byd-seats.webp`, `npm run seats:byd`) endi saytda ishlatilmaydi.
+
+### Qoplama materiallari
+
+Charm, nappa, teshikli charm, romb tikuv, alkantara, timsoh, mato, karbon — har bir zonaga alohida tanlanadi (`build.salonMat`).
+Teksturalar `src/scene/surfaces.js` da kodda yasaladi (relyef, rang, yaltiroqlik; o'lchami millimetrda).
+Yangi material: `surfaces.js` → `DEFS` ga yozuv, `src/data.js` → `SALON_MATS` ga nom va narx ulushi (`k`). Zavod materiali — `MAT_STOCK`.
+Boshqa mashinada yoqish uchun `salonMats: true` yetarli emas: mesh'larda metrdagi UV va `surfaceLayer` kerak.
+
+## Rul (BYD)
+
+Asl rul yashirilib, o'rniga kodda yasalgan yangi model qo'yiladi. "Salon → Rul" bo'limida almashadi: tayyor uslublar,
+ushlagich rangi va materiali, ustki qism (rang, material), tikuv, «soat 12» belgisi, kegaylar, emblema halqasi, uzatma lepestkalari.
+
+```bash
+npm run steering:byd   # tools/blender/make_byd_steering.py → models/byd-steering.blend → public/models/byd-steering.glb (~550 KB)
+```
+
+- Shakl: skriptdagi `R_OUT`, `FLAT` (pastki tekis qism), `tube_axes` (yo'g'onlik), `zone_raw` (charm chegaralari), `outline` (kegaylar).
+- Tanlovlar va narxlar: `src/steering.js`. Materiallar: `src/scene/SteeringWheel.jsx` (mesh nomi — rol, masalan `steer_trim`).
+- Joyi va qiyaligi: `src/data.js` → mashinaning `steer`. Bu maydon yo'q mashinada rul sozlamalari ko'rinmaydi.
+
+## Ochiladigan eshiklar (BYD)
+
+«Eshiklar» tugmasi to'rttalasini, eshik ustiga bosish esa bittasini ochadi/yopadi. Modelda kuzov yaxlit bo'lgani uchun
+`src/scene/hinges.js` yuklashda uni eshik konturi (`FRONT`, `REAR` — yon ko'rinish, metr) bo'ylab kesadi, oyna, ko'zgu va
+tutqichni butunicha eshikka o'tkazadi, eshik qalinligi, o'yiq, ostona va ustunni qo'shadi. Kontur faqat shu modelga mos.
+
+## Old bamper to'plamlari
+
+Mo'ljal — `reference-model-byd/` dagi chizma. "Bamper" bo'limida uch variant:
+
+| To'plam | Nima o'zgaradi |
+|---|---|
+| Standart | zavod bamperi |
+| Sport lab | bamper ostiga yupqa splitter (lab) |
+| Sport GT | katta splitter; panjara plastinkalari, havo olgich tishlari va pastki himoya qora, xrom — qoraytirilgan; yon havo olgichlarda DRL (yuqori tish ustida gorizontal, pastki qirra bo'ylab qiya) |
+
+Splitter qoplamasi: karbon (kodda chizilgan 2×2 twill), qora yaltiroq yoki kuzov rangida (rang va qoplama kuzovga ergashadi).
+DRL «Faralar» tugmasi bilan birga yonadi.
+
+**1. Bamperni kuzovdan ajratish** — `tools/split-bumper.mjs` (`npm run optimize:byd` ichida ishlaydi). Modelda kuzov
+bo'yog'i oldidan orqasigacha bitta mesh, shuning uchun bamper hududidagi (faralar ostidan, g'ildirak arkasidan oldinda)
+uchburchaklar alohida node'larga ko'chiriladi: `bumper_f_paint`, `bumper_f_blades` (panjaradagi kuzov rangli plastinkalar),
+`bumper_f_fins` (havo olgich tishlari), `bumper_f_<Material>`. Mayda qismlar keskin qirralar bo'yicha topiladi;
+qutilarni boshqa model uchun tanlashda `DEBUG=1` yordam beradi. Qolgan hamma narsa o'zgarmaydi.
+
+**2. To'plam detallari** — `npm run kits:byd` (Blender, `tools/blender/make_byd_kits.py`). Detallar bamper yuzasidan
+nurlar bilan o'lchab yasaladi (pastki qirra, burchak, havo olgich qirralari), shuning uchun aynan joyiga tushadi.
+Natija: `public/models/byd-kits.glb` (~40 KB), ildizida `kit_lip` va `kit_gt` guruhlari. Material nomi — rol:
+`kit_trim` (tanlangan qoplama), `kit_black`, `kit_drl`. Tekshiruv rasmlari: buyruqqa `render=papka` qo'shing.
+
+**3. Saytda** — `src/data.js` → mashinaning `kits` (fayl, to'plam guruhi, `restyle`: zavod qismlariga qora/qoraytirilgan
+material), `FRONT_KITS` (nomi, narxi), `KIT_TRIMS`. To'plam fayli bo'lim ochilganda oldindan yuklanadi.
+Yangi to'plam: skriptga `kit_<nom>` guruhini qo'shing → `kits.front` ga yozing → `FRONT_KITS` ga nom va narx.
+Hozirgi ikkala to'plam zavod bamperi ustiga qo'yiladi. Bamperni butunlay almashtiradigan to'plam (masalan, dizayner
+qo'lda yasagani) uchun `bumper_f_*` qismlarini yashirish qo'shilishi kerak — bu hali yo'q.
+
+## Disk modellari va balon o'lchami (BYD)
+
+`src/scene/wheels.js` — disklar kodda yasaladi (GLB kerak emas), rangi "Disk rangi" bo'limidan olinadi.
+- Yangi model: `DESIGNS` ga shakl (`spoke`, `lathe` yordamida), `src/data.js` → `RIM_MODELS` ga nom va narx. Tugmadagi rasm o'zi chiziladi.
+- O'lcham: disk R17–R22, balon diametri 67–78 sm (`wheelKit`). Balon kattalashsa, kuzov radius farqicha ko'tariladi.
+- Chegaralar BYD g'ildirak arkasiga o'lchangan; boshqa mashinaga qo'shishda arkani qayta o'lchang.
+
+## Qo'shimcha detallar (tayyor 3D modellardan)
+
+Fayl `kiruvchi/` ga tashlanadi, vosita uni siqib, mashinaga moslaydi. Kod o'zgarmaydi: `public/parts/<id>.glb` + `src/parts/list/<id>.json`.
+Bitta detal bir nechta mashinaga tushishi mumkin, har birida o'z joylashuvi bo'ladi (`cars`). Ro'yxatda yo'q mashinada ko'rinmaydi.
+
+```bash
+npm run model:inspect -- fayl.glb                       # ichida nima bor
+npm run part:add -- fayl.glb --slot spoiler --id nomi --label "Nomi" --cars hammasi --price 3500000 --rol trim
+npm run part:fit -- nomi --cars cobalt                  # keyin qo'shilgan mashinaga moslash
+npm run model:shot -- --part nomi --stock               # suratga olib solishtirish (dev server kerak)
+npm run model:check                                     # hamma detalni tekshirish
+npm run car:add -- fayl.glb --id cobalt --uzunlik 4.479 # yangi mashina
+```
+
+To'liq tartib: `.claude/skills/detal-qoshish/SKILL.md` va `.claude/skills/mashina-qoshish/SKILL.md`.
+
+## Mashina tanlash ekrani
+
+Sayt shu ekrandan ochiladi (`?bolim=` yoki `?kamera=` berilsa — to'g'ridan-to'g'ri sozlash). Klaviatura: ← → mashina,
+↑ ↓ turkum, Enter — davom etish, Esc — orqaga. 3D modeli yo'q mashinada podium bo'sh, "Davom etish" o'chiq bo'ladi.
+Yangi mashinaga `src/data.js` → `CARS` da `brand`, `model` va `shape` (`suv | sedan | sport | hatch | van`) yozing;
+turkumlar (`CAR_FILTERS`) markalardan o'zi yig'iladi.
+
+## Muhitlar
+
+"Muhit" tugmasi aylantiradi; havola orqali: `?muhit=underground|garaj|uy|studiya|shom`. Sozlamalar — `src/data.js` → `MOODS`.
+
+| Muhit | Nimasi bor |
+|---|---|
+| Underground (asosiy) | dumaloq podium, katakli pol, yoritilgan ustunlar, qovurg'ali temir shift, shinalar, plakatlar |
+| Garaj | shiftda olti burchakli chiroq to'ri (kuzovda ham aks etadi), neon "UZ TUNING HOUSE" logo, platforma atrofida qiya chiziqli chegara, kirish yo'lagi va "UZ-01", sekin "nafas oluvchi" neon panellar |
+| Uy garaji | beton pol (moy dog'lari, g'ildirak izlari, kesiklar), bo'yalgan blok devor, rolstavni darvoza, lyuminestsent chiroqlar (bittasi ba'zan lip-lip qiladi), ish stoli + asboblar taxtasi, asboblar shkafi, javon, qishki shinalar, deraza va uyga eshik |
+| Studiya | oq, tekis yorug'lik |
+| Shom | iliq past quyosh, to'q sariq neon logo |
+
+Muhit bayroqlari: `ceiling: 'hex'`, `logo`, `marks`, `pulse`, `ring: false` (platforma halqasisiz), `fog`,
+`room` (yopiq xona: o'lchami, kameraning eng uzoq masofasi va ko'rish burchagiga qo'shimcha). `sun` — soya tashlovchi
+asosiy nur; `radius` va `shadow` bilan soya cheti va to'qligi sozlanadi (och polda katta radius "nuqtali" chet beradi).
+
+Uy garajida hech qanday fayl yuklanmaydi: teksturalar (beton, blok, rolstavni, asboblar taxtasi) canvas'da chiziladi.
+Kamera xona ichida qoladi; devordan tashqariga chiqsa o'sha devor va undagi buyumlar ko'rinmaydi ("qo'g'irchoq uyi" kesimi).
+
+## O'z mashinangizni qo'shish (Blender)
+
+1. Modelni oching (Sketchfab'dan CC-BY/CC0 litsenziyali yoki o'zingiz yasagan).
+2. Qismlarga ajrating va **nomlang** (Outliner'da):
+   - `body` — bo'yaladigan kuzov
+   - `glass` — oynalar
+   - `rim_fl`, `rim_fr`, `rim_rl`, `rim_rr` — disklar
+   - `wheel_fl`, `wheel_fr`, `wheel_rl`, `wheel_rr` — g'ildirak guruhlari (**origin g'ildirak markazida** bo'lsin)
+   - `main` — kuzov va salonni o'z ichiga olgan guruh (pasaytirish uchun)
+   - `lights`, `lights_red` — old va orqa chiroqlar
+3. Blender'da mashina old tomoni **+Y** ga qarasin (glTF'da bu **−Z** bo'ladi), chap tomoni −X da, g'ildiraklar yerga tegib tursin (Z = 0).
+4. Scale'ni qo'llang (Ctrl+A → All Transforms), poligonlarni 150–300k atrofida ushlang.
+5. Export: **glTF Binary (.glb)**, "Compression" (Draco) yoqilgan.
+6. Faylni `public/models/` ga qo'yib, `src/data.js` → `CARS` ro'yxatiga qo'shing.
+
+Realistik ko'rinish asosan brauzerdagi material va yorug'likdan keladi (bu kodda bor). Blender'ning vazifasi esa modelni toza tayyorlash: qismlarni ajratish, nomlash va optimallashtirish.
+
+## Modellar va litsenziyalar
+
+- **BYD Song Plus DM-i** — “2024 BYD Seal U DM-i”, muallif **ddiaz-design** (Sketchfab), **CC BY-NC-SA 4.0**:
+  tijoriy foydalanish taqiqlangan. Pulli saytda ishlatish uchun muallifdan ruxsat/litsenziya olish kerak.
+  Ajratilgan bamper va `byd-kits.glb` detallari shu modeldan olingan ish (derivative) — ular ham CC BY-NC-SA 4.0.
+- **Chevrolet Malibu 2** — “2019 Chevrolet Malibu LS Sedan”, muallif **ddiaz-design** (Sketchfab), **CC BY-NC-SA 4.0**
+  (BYD bilan bir xil shart: faqat notijorat). Asl fayl: `models/malibu/`, saytdagisi — `npm run optimize:malibu`
+  (48 MB → ~4.9 MB, Draco + WebP).
+- **Ferrari 458** — “Ferrari 458 Italia”, vicent091036 (Sketchfab), three.js misollaridan. Faqat namoyish uchun.
