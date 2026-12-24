@@ -1,0 +1,19 @@
+{
+  "slot": "front",
+  "label": "Street lab",
+  "desc": "Ikki qavatli yupqa splitter",
+  "price": 5900000,
+  "materials": {
+    "trim": "trim",
+    "black": "black"
+  },
+  "source": {
+    "author": "UZ Tuning House (o'zimiz yasadik, tools/blender/make_malibu_aero.py)",
+    "license": "loyihaniki"
+  },
+  "cars": {
+    "malibu": {
+      "fit": {}
+    }
+  }
+}

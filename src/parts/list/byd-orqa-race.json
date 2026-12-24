@@ -1,0 +1,29 @@
+{
+  "slot": "rear",
+  "label": "Race diffuzor",
+  "desc": "Katta qanotchalar, to'rtta glushitel uchi, tuman chirog'i",
+  "price": 16500000,
+  "materials": {
+    "trim": "trim",
+    "black": "black",
+    "tail": "tail",
+    "chrome": "chrome"
+  },
+  "source": {
+    "author": "UZ Tuning House (o'zimiz yasadik, tools/blender/make_byd_aero.py)",
+    "license": "loyihaniki"
+  },
+  "cars": {
+    "byd-song-plus": {
+      "fit": {},
+      "restyle": [
+        {
+          "nodes": [
+            "Object_78"
+          ],
+          "mat": "black"
+        }
+      ]
+    }
+  }
+}

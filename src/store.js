@@ -1,8 +1,14 @@
+import { createContext, useContext } from 'react'
 import { create } from 'zustand'
-import { CARS, CAR_FILTERS, CATEGORIES, DEFAULT_BUILD, FRONT_KITS, KIT_TRIMS, MOODS, RIM_MODELS, RIM_SIZES } from './data'
+import { CARS, CAR_FILTERS, DEFAULT_BUILD, FRONT_KITS, KIT_TRIMS, MOODS, RIM_MODELS, RIM_SIZES } from './data'
+import { parsePath } from './menu'
 
 export const activeCar = (s) => CARS.find((c) => c.id === s.carId)
 export const useActiveCar = () => useStore(activeCar)
+
+// Sahnadagi mashina qaysi holatdan o'qiydi: odatda asosiy do'kon, poygada raqib mashinasi uchun — o'ziniki (race/race.js)
+export const CarStore = createContext(null)
+export const useCarStore = () => useContext(CarStore) ?? useStore
 
 // Hech narsa o'zgartirilmaganmi
 export const isStockBuild = (build) => JSON.stringify(build) === JSON.stringify(DEFAULT_BUILD)
@@ -31,8 +37,10 @@ function loadBuildFromHash() {
     if (!Object.hasOwn(FRONT_KITS, build.bumper)) build.bumper = DEFAULT_BUILD.bumper
     if (!Object.hasOwn(KIT_TRIMS, build.kitTrim)) build.kitTrim = DEFAULT_BUILD.kitTrim
     if (!Object.hasOwn(RIM_MODELS, build.rimModel)) build.rimModel = DEFAULT_BUILD.rimModel
+    if (!parsed.panels && build.rimSize === 19) build.rimSize = 0 // eski havolalarda zavod o'lchami son bilan yozilgan
+    if (!parsed.panels && build.tireD === 72) build.tireD = 0
     if (!RIM_SIZES.includes(build.rimSize)) build.rimSize = DEFAULT_BUILD.rimSize
-    if (!(build.tireD >= 67 && build.tireD <= 78)) build.tireD = DEFAULT_BUILD.tireD
+    if (!(build.tireD >= 60 && build.tireD <= 80)) build.tireD = DEFAULT_BUILD.tireD
     return build
   } catch {
     return { ...DEFAULT_BUILD }
@@ -41,17 +49,37 @@ function loadBuildFromHash() {
 
 let toastTimer
 
-// ?mashina=ferrari&bolim=interior — sahifa shu mashina va bo'limda ochiladi
+// ?mashina=ferrari&bolim=interior/seats — sahifa shu mashina va bo'limda ochiladi (yo'l — menu.js)
 const params = new URLSearchParams(window.location.search)
-const startCategory = CATEGORIES.find((c) => c.id === params.get('bolim'))
+const start = parsePath(params.get('bolim'))
 // aniq bo'lim yoki kamera so'ralmagan bo'lsa — avval "Mashina tanlash" ekrani
-const startSelect = !startCategory && !params.get('kamera')
+const startSelect = !start && !params.get('kamera')
 const startCar = Math.max(0, CARS.findIndex((c) => c.url && c.id === params.get('mashina')))
 
 export const useStore = create((set, get) => ({
+  // build — ekranda ko'rinayotgani. saved — o'rnatilgani: variant faqat kiydirib ko'rilayotganda to'ladi, aks holda null.
   build: loadBuildFromHash(),
-  setBuild: (patch) => set((s) => ({ build: { ...s.build, ...patch } })),
-  resetBuild: () => set({ build: { ...DEFAULT_BUILD } }),
+  saved: null,
+  preview: (patch) =>
+    set((s) => {
+      const build = { ...s.build, ...patch }
+      const saved = s.saved ?? s.build
+      return { build, saved: JSON.stringify(build) === JSON.stringify(saved) ? null : saved }
+    }),
+  install: () => set({ saved: null }),
+  revert: () => set((s) => (s.saved ? { build: s.saved, saved: null } : {})),
+  resetBuild: () => set({ build: { ...DEFAULT_BUILD }, saved: null }),
+
+  // O'rnatilmagan variant bilan chiqib ketmoqchi bo'lsa — avval so'raladi (ask — "Ha/Yo'q" dan keyin bajariladigan ish)
+  ask: null,
+  guard: (fn) => (get().saved ? set({ ask: fn }) : fn()),
+  answer: (yes) => {
+    const { ask, install, revert } = get()
+    if (yes) install()
+    else revert()
+    set({ ask: null })
+    ask?.()
+  },
 
   // carIndex — tanlash panelida ko'rsatilgani; carId — sahnada turgan (3D modeli bor) mashina
   carIndex: startCar,
@@ -64,7 +92,8 @@ export const useStore = create((set, get) => ({
     ),
 
   // Ekran: 'select' — mashina tanlash, 'tune' — sozlash
-  screen: startSelect ? 'select' : 'tune',
+  // 'race' — drag poyga (src/race)
+  screen: params.has('poyga') ? 'race' : startSelect ? 'select' : 'tune',
   filter: 0, // CAR_FILTERS indeksi
   setFilter: (filter) => {
     set({ filter })
@@ -75,7 +104,7 @@ export const useStore = create((set, get) => ({
   returnCar: null, // "Orqaga" bosilganda qaytadigan mashina (birinchi kirishda yo'q)
   openSelect: () =>
     set((s) => ({
-      doors: {}, screen: 'select', returnCar: s.carIndex, filter: 0, category: null, autoRotate: false,
+      doors: {}, screen: 'select', returnCar: s.carIndex, filter: 0, shop: [], item: null, autoRotate: false,
       view: 'select', viewNonce: s.viewNonce + 1,
     })),
   confirmCar: () => {
@@ -92,22 +121,24 @@ export const useStore = create((set, get) => ({
     s.goHome()
   },
 
-  category: startCategory?.id ?? null,
-  setCategory: (category) =>
-    set((s) => ({
-      category,
-      view: category ? CATEGORIES.find((c) => c.id === category).view : 'home',
-      viewNonce: s.viewNonce + 1,
-      autoRotate: category ? false : s.autoRotate,
-    })),
+  openRace: () => get().guard(() => set({ screen: 'race', doors: {}, shop: [], item: null, autoRotate: false, view: 'home' })),
+  closeRace: () => {
+    set({ screen: 'tune' })
+    get().goHome()
+  },
+
+  // Tuning menyusi: shop — ochilgan do'konlar yo'li ([] — bosh menyu), item — lentada turgan band (null — birinchisi)
+  shop: start?.shop ?? [],
+  item: start?.item ?? null,
+  setMenu: (shop, item) => set({ shop, item, autoRotate: false }),
 
   // ?kamera=salon_doors — aniq kamera burchagi (sinash va ulashish uchun)
-  view: params.get('kamera') ?? startCategory?.view ?? (startSelect ? 'select' : 'home'),
+  view: params.get('kamera') ?? (startSelect ? 'select' : 'home'),
   viewNonce: 0,
   setView: (view) => set((s) => ({ view, viewNonce: s.viewNonce + 1 })),
-  goHome: () => set((s) => ({ category: null, view: 'home', viewNonce: s.viewNonce + 1 })),
+  goHome: () => set((s) => ({ shop: [], item: null, view: 'home', viewNonce: s.viewNonce + 1 })),
 
-  mood: Object.hasOwn(MOODS, params.get('muhit') ?? '') ? params.get('muhit') : 'underground',
+  mood: Object.hasOwn(MOODS, params.get('muhit') ?? '') ? params.get('muhit') : 'kocha',
   setMood: (mood) => set({ mood }),
 
   autoRotate: false,
@@ -116,14 +147,17 @@ export const useStore = create((set, get) => ({
   lights: false,
   toggleLights: () => set((s) => ({ lights: !s.lights })),
 
-  // Ochiq eshiklar (fl, fr, rl, rr) — faqat ko'rinish, havolaga yozilmaydi
+  // Ochiq eshiklar (fl, fr, rl, rr, tail — orqa eshik) — faqat ko'rinish, havolaga yozilmaydi
   doors: {},
   toggleDoor: (key) => set((s) => ({ doors: { ...s.doors, [key]: !s.doors[key] } })),
   toggleDoors: () =>
     set((s) => {
       const open = !Object.values(s.doors).some(Boolean)
-      return { doors: { fl: open, fr: open, rl: open, rr: open } }
+      return { doors: { fl: open, fr: open, rl: open, rr: open, tail: open } }
     }),
+
+  order: false, // buyurtma varag'i ochiq
+  openOrder: () => get().guard(() => set({ order: true })),
 
   photo: false,
   setPhoto: (photo) => set({ photo }),

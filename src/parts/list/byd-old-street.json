@@ -1,0 +1,27 @@
+{
+  "slot": "front",
+  "label": "Street splitter",
+  "desc": "Ikki qavatli lab, burchakda qanotcha",
+  "price": 6500000,
+  "materials": {
+    "trim": "trim",
+    "black": "black"
+  },
+  "source": {
+    "author": "UZ Tuning House (o'zimiz yasadik, tools/blender/make_byd_aero.py)",
+    "license": "loyihaniki"
+  },
+  "cars": {
+    "byd-song-plus": {
+      "fit": {},
+      "restyle": [
+        {
+          "nodes": [
+            "bumper_f_Metal_Map_B"
+          ],
+          "mat": "black"
+        }
+      ]
+    }
+  }
+}

@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useMemo, useRef } from 'react'
+import { Suspense, lazy, useEffect, useMemo, useRef } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei'
 import { Bloom, EffectComposer, N8AO, ToneMapping, Vignette } from '@react-three/postprocessing'
@@ -7,7 +7,12 @@ import * as THREE from 'three'
 import { CARS, MOODS, VIEWS, viewOf, viewsFor } from '../data'
 import { useActiveCar, useStore } from '../store'
 import { Car } from './Car'
+import { MallPodium } from './CityMall'
 import { Garage, TurntableRing } from './Garage'
+import { street, StreetPodium, StreetYaw } from './NightStreet'
+
+// Drag poyga — faqat kirilganda yuklanadi
+const RaceScene = lazy(() => import('../race/RaceScene').then((m) => ({ default: m.RaceScene })))
 
 const TAU = Math.PI * 2
 const MIN_DIST = 2.2
@@ -35,11 +40,13 @@ function useInside() {
   return !!viewOf(viewsFor(car), view).close
 }
 
-// Asosiy, soya tashlovchi yorug'lik. Dunyoga bog'langan (mashina aylansa, soyalar ham o'zgaradi).
+// Asosiy, soya tashlovchi yorug'lik. Dunyoga bog'langan (mashina aylansa, soyalar ham o'zgaradi);
+// "Tungi ko'cha"da esa ko'chaga: u kamera bilan burilganda nur ham buriladi.
 // Oynalar soya tashlamagani uchun salonga deraza va lyukdan nur "dog'lari" tushadi.
 function KeyLight() {
   const ref = useRef()
-  const sun = MOODS[useStore((s) => s.mood)].sun
+  const { sun, street: turns } = MOODS[useStore((s) => s.mood)]
+  const local = useMemo(() => new THREE.Vector3(...sun.pos), []) // eslint-disable-line react-hooks/exhaustive-deps
   const inside = useInside()
   const target = useMemo(() => new THREE.Color(), [])
 
@@ -47,7 +54,9 @@ function KeyLight() {
     const l = ref.current
     l.intensity = THREE.MathUtils.damp(l.intensity, sun.i * (inside ? 2.2 : 1), 3, dt)
     l.color.lerp(target.set(sun.color), 1 - Math.exp(-dt * 3))
-    l.position.lerp(_v.set(...sun.pos), 1 - Math.exp(-dt * 3))
+    local.lerp(_v.set(...sun.pos), 1 - Math.exp(-dt * 3))
+    l.position.copy(local)
+    if (turns) l.position.applyAxisAngle(UP, street.yaw)
     l.shadow.radius = sun.radius ?? 4
     l.shadow.intensity = sun.shadow ?? 1
   })
@@ -68,6 +77,13 @@ function KeyLight() {
   )
 }
 const _v = new THREE.Vector3()
+const UP = new THREE.Vector3(0, 1, 0)
+
+// Ko'chani kamera ortidan buradi. CameraRig'dan keyin, KeyLight'dan oldin turishi kerak
+function StreetTurn() {
+  const on = !!MOODS[useStore((s) => s.mood)].street
+  return <StreetYaw on={on} inside={useInside()} />
+}
 
 // Salon ichiga kirilganda yumshoq shift chirog'i — detallar qorong'ida qolmasin
 function DomeLight() {
@@ -80,10 +96,20 @@ function DomeLight() {
 }
 
 // Ekran fazosidagi soya (ambient occlusion): burchaklar, choklar, o'rindiq oralig'i qorayadi
-function Effects() {
+function Effects({ race }) {
   const inside = useInside()
+  // poygada AO kerak emas (hammasi harakatda) — kadr tezligi muhimroq.
+  // key shart: bitta composer ichida AO olib tashlansa, u eski kadrda qotib qoladi
+  if (race)
+    return (
+      <EffectComposer key="race" multisampling={4}>
+        <Bloom mipmapBlur luminanceThreshold={1} intensity={0.7} />
+        <ToneMapping mode={ToneMappingMode.NEUTRAL} />
+        <Vignette offset={0.25} darkness={0.62} />
+      </EffectComposer>
+    )
   return (
-    <EffectComposer multisampling={4}>
+    <EffectComposer key="garage" multisampling={4}>
       <N8AO
         quality="medium"
         halfRes={!inside}
@@ -111,7 +137,7 @@ function CameraRig() {
   const nonce = useStore((s) => s.viewNonce)
   // yopiq xona (uy garaji, Underground zali): kamera devor ichida qoladi, ko'rish burchagi biroz kengroq
   const mood = MOODS[useStore((s) => s.mood)]
-  const room = mood.room ?? mood.hall
+  const room = mood.room ?? mood.hall ?? mood.street
   const anim = useRef(false)
   const to = useMemo(() => ({ pos: new THREE.Vector3(), target: new THREE.Vector3(), fov: 36 }), [])
   const views = useMemo(() => viewsFor(car), [car])
@@ -167,7 +193,9 @@ function CameraRig() {
 export function Scene() {
   const car = useActiveCar()
   // tanlash ekranida 3D modeli yo'q mashina turganda podium bo'sh qoladi
+  const mood = MOODS[useStore((s) => s.mood)]
   const empty = useStore((s) => s.screen === 'select' && !CARS[s.carIndex].url)
+  const race = useStore((s) => s.screen === 'race')
   return (
     <Canvas
       dpr={[1, 1.75]}
@@ -177,32 +205,42 @@ export function Scene() {
       onCreated={(s) => import.meta.env.DEV && (window.__three = s)}
       camera={{ position: VIEWS.intro.pos, fov: 36, near: 0.05, far: 120 }}
     >
-      <Suspense fallback={null}>
-        <Garage />
-        <Turntable>
-          {/* mashina almashganda garaj ko'rinib turadi, faqat mashina yuklanadi */}
+      {race ? (
+        <Suspense fallback={null}>
+          <RaceScene />
+        </Suspense>
+      ) : (
+        <>
           <Suspense fallback={null}>
-            <group visible={!empty}>
-              <Car key={car.id} cfg={car} />
-            </group>
+            <Garage />
+            <Turntable>
+              {/* mashina almashganda garaj ko'rinib turadi, faqat mashina yuklanadi */}
+              <Suspense fallback={null}>
+                <group visible={!empty}>
+                  <Car key={car.id} cfg={car} />
+                </group>
+              </Suspense>
+              <TurntableRing />
+              {mood.mall ? <MallPodium /> : mood.street && <StreetPodium />}
+            </Turntable>
           </Suspense>
-          <TurntableRing />
-        </Turntable>
-      </Suspense>
 
-      <OrbitControls
-        makeDefault
-        enablePan={false}
-        enableDamping
-        minDistance={MIN_DIST}
-        maxDistance={MAX_DIST}
-        maxPolarAngle={Math.PI / 2 - 0.03}
-      />
-      <CameraRig />
+          <OrbitControls
+            makeDefault
+            enablePan={false}
+            enableDamping
+            minDistance={MIN_DIST}
+            maxDistance={MAX_DIST}
+            maxPolarAngle={Math.PI / 2 - 0.03}
+          />
+          <CameraRig />
+          <StreetTurn />
 
-      <KeyLight />
-      <DomeLight />
-      <Effects />
+          <KeyLight />
+          <DomeLight />
+        </>
+      )}
+      <Effects race={race} />
     </Canvas>
   )
 }

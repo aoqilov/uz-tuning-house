@@ -1,0 +1,37 @@
+{
+  "slot": "front",
+  "label": "Race splitter",
+  "desc": "Katta splitter, mo'ylov qanotchalar, LED, qora panjara",
+  "price": 14500000,
+  "materials": {
+    "trim": "trim",
+    "drl": "drl",
+    "black": "black"
+  },
+  "source": {
+    "author": "UZ Tuning House (o'zimiz yasadik, tools/blender/make_byd_aero.py)",
+    "license": "loyihaniki"
+  },
+  "cars": {
+    "byd-song-plus": {
+      "fit": {},
+      "restyle": [
+        {
+          "nodes": [
+            "bumper_f_blades",
+            "bumper_f_fins",
+            "bumper_f_Metal_Map_B",
+            "bumper_f_Black_Plastic_Map_B"
+          ],
+          "mat": "black"
+        },
+        {
+          "nodes": [
+            "bumper_f_Chrome_Map_B"
+          ],
+          "mat": "smoked"
+        }
+      ]
+    }
+  }
+}

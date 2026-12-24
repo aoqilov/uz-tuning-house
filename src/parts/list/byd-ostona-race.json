@@ -1,0 +1,19 @@
+{
+  "slot": "skirts",
+  "label": "Race ostona",
+  "desc": "Ikki qavatli, g'ildirak oldida qanotcha",
+  "price": 9800000,
+  "materials": {
+    "trim": "trim",
+    "black": "black"
+  },
+  "source": {
+    "author": "UZ Tuning House (o'zimiz yasadik, tools/blender/make_byd_aero.py)",
+    "license": "loyihaniki"
+  },
+  "cars": {
+    "byd-song-plus": {
+      "fit": {}
+    }
+  }
+}

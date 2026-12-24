@@ -8,7 +8,7 @@ const files = import.meta.glob('./list/*.json', { eager: true, import: 'default'
 export const PARTS = Object.entries(files).map(([path, m]) => {
   const id = path.match(/([^/]+)\.json$/)[1]
   return { ...m, id, url: `/parts/${id}.glb` }
-})
+}).sort((a, b) => a.price - b.price) // ro'yxatda arzonidan qimmatiga
 
 export const partsFor = (car, slot) => PARTS.filter((p) => p.slot === slot && p.cars?.[car.id])
 
@@ -19,5 +19,3 @@ export const partOf = (b, car, slot) =>
 export const activeParts = (b, car) => Object.keys(SLOTS).map((s) => partOf(b, car, s)).filter(Boolean)
 export const hasTrim = (part) => Object.values(part.materials ?? {}).includes('trim')
 
-// Bo'limdagi (panel) slotlar — faqat shu mashinada detali borlari
-export const slotsIn = (car, panel) => Object.keys(SLOTS).filter((s) => SLOTS[s].panel === panel && partsFor(car, s).length)

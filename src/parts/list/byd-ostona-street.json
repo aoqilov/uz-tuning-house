@@ -1,0 +1,18 @@
+{
+  "slot": "skirts",
+  "label": "Street ostona",
+  "desc": "Yupqa pichoq, orqasi kengaygan",
+  "price": 5200000,
+  "materials": {
+    "trim": "trim"
+  },
+  "source": {
+    "author": "UZ Tuning House (o'zimiz yasadik, tools/blender/make_byd_aero.py)",
+    "license": "loyihaniki"
+  },
+  "cars": {
+    "byd-song-plus": {
+      "fit": {}
+    }
+  }
+}

@@ -4,7 +4,9 @@ import { Environment, Lightformer, MeshReflectorMaterial } from '@react-three/dr
 import * as THREE from 'three'
 import { MOODS } from '../data'
 import { useStore } from '../store'
+import { CityMall, MallLights } from './CityMall'
 import { HomeGarage, RoomLights } from './HomeGarage'
+import { NightStreet, StreetLights } from './NightStreet'
 import { HallLights, UndergroundHall } from './UndergroundHall'
 
 const TAU = Math.PI * 2
@@ -19,6 +21,10 @@ function Lights({ m }) {
       <color attach="background" args={['#000000']} />
       {m.room ? (
         <RoomLights room={m.room} />
+      ) : m.mall ? (
+        <MallLights />
+      ) : m.street ? (
+        <StreetLights />
       ) : m.hall ? (
         <HallLights />
       ) : (
@@ -433,6 +439,10 @@ export function Garage() {
       <Lights m={m} />
       {m.room ? (
         <HomeGarage room={m.room} />
+      ) : m.mall ? (
+        <CityMall m={m} />
+      ) : m.street ? (
+        <NightStreet m={m} />
       ) : m.hall ? (
         <UndergroundHall m={m} />
       ) : (

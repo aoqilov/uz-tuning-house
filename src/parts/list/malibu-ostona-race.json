@@ -1,0 +1,19 @@
+{
+  "slot": "skirts",
+  "label": "Race ostona",
+  "desc": "Ikki qavatli, orqa g'ildirak oldida qanotcha",
+  "price": 9200000,
+  "materials": {
+    "trim": "trim",
+    "black": "black"
+  },
+  "source": {
+    "author": "UZ Tuning House (o'zimiz yasadik, tools/blender/make_malibu_aero.py)",
+    "license": "loyihaniki"
+  },
+  "cars": {
+    "malibu": {
+      "fit": {}
+    }
+  }
+}

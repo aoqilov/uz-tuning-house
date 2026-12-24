@@ -1,0 +1,19 @@
+{
+  "slot": "spoiler",
+  "label": "GT qanot",
+  "desc": "Poyga qanoti, «oqqush bo'yin» oyoqlarda",
+  "price": 12500000,
+  "materials": {
+    "trim": "trim",
+    "black": "black"
+  },
+  "source": {
+    "author": "UZ Tuning House (o'zimiz yasadik, tools/blender/make_wings.py)",
+    "license": "loyihaniki"
+  },
+  "cars": {
+    "byd-song-plus": {
+      "fit": {}
+    }
+  }
+}

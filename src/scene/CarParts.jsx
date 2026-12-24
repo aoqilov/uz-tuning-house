@@ -1,8 +1,8 @@
-import { Component, Suspense, useLayoutEffect, useMemo } from 'react'
+import { Component, Suspense, useLayoutEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
-import { useStore } from '../store'
+import { useCarStore } from '../store'
 import { activeParts } from '../parts'
 import { boxUV } from './cabin'
 
@@ -66,10 +66,11 @@ function hideStock(parts, specs, findMeshes) {
   // quti zavod holatida o'lchangan: kuzov tushirilmagan, eshiklar yopiq
   const saved = [
     ...parts.chassis.map((c) => [c.o.position, 'y', c.o.position.y, c.baseY]),
-    ...(parts.doors?.list ?? []).map((d) => [d.pivot.rotation, 'y', d.pivot.rotation.y, 0]),
+    ...(parts.doors?.list ?? []).map((d) => [d.pivot.rotation, d.axis ?? 'y', d.pivot.rotation[d.axis ?? 'y'], 0]),
   ]
   for (const [o, k, , rest] of saved) o[k] = rest
   parts.root.updateMatrixWorld(true)
+  const toCar = parts.root.matrixWorld.clone().invert() // poygada mashina markazda turmaydi, quti esa mashina koordinatalarida
   const v = new THREE.Vector3()
   for (const spec of specs) {
     const box = spec.box && new THREE.Box3(new THREE.Vector3(...spec.box[0]), new THREE.Vector3(...spec.box[1]))
@@ -91,7 +92,7 @@ function hideStock(parts, specs, findMeshes) {
         const tri = idx ? [idx[t], idx[t + 1], idx[t + 2]] : [t, t + 1, t + 2]
         c.set(0, 0, 0)
         for (const i of tri) c.add(v.fromBufferAttribute(pos, i))
-        if (!box.containsPoint(c.divideScalar(3).applyMatrix4(o.matrixWorld))) keep.push(...tri)
+        if (!box.containsPoint(c.divideScalar(3).applyMatrix4(o.matrixWorld).applyMatrix4(toCar))) keep.push(...tri)
       }
       if (keep.length === n) continue
       const cut = new THREE.BufferGeometry()
@@ -106,6 +107,7 @@ function hideStock(parts, specs, findMeshes) {
 }
 
 function BodyPart({ part, place, parts, findMeshes, onShown }) {
+  const useStore = useCarStore()
   const { scene } = useGLTF(part.url, DRACO)
   const built = useMemo(() => buildPart(scene, part, parts, place), [scene, part, parts, place])
   const trim = useStore((s) => s.build.partTrim[part.slot])
@@ -116,8 +118,16 @@ function BodyPart({ part, place, parts, findMeshes, onShown }) {
 
   useLayoutEffect(() => {
     const undo = place.hide?.length ? hideStock(parts, place.hide, findMeshes) : null
+    // restyle: zavod qismini boshqa materialga o'tkazish (masalan, xrom → qora)
+    const restyled = []
+    for (const r of place.restyle ?? [])
+      for (const o of findMeshes(parts.root, r)) {
+        restyled.push([o, o.material])
+        o.material = parts.kit[r.mat]
+      }
     onShown(part.slot, part.id)
     return () => {
+      for (const [o, m] of restyled.reverse()) o.material = m
       undo?.()
       onShown(part.slot, null)
     }
@@ -153,6 +163,16 @@ function RimPart({ part, place, parts, onShown }) {
   return null
 }
 
+// Orqa eshikka mahkamlangan narsalar (davlat raqami, spoyler) eshik ochilganda u bilan ko'tariladi
+export function OnTail({ doors, children }) {
+  const tail = doors?.list.find((d) => d.key === 'tail')
+  const ref = useRef()
+  useFrame(() => tail && ref.current.rotation.copy(tail.pivot.rotation))
+  if (!tail) return children
+  const p = tail.pivot.position.toArray()
+  return <group ref={ref} position={p}><group position={p.map((n) => -n)}>{children}</group></group>
+}
+
 // Bitta buzuq fayl butun saytni to'xtatmasin: zavod qismi joyida qoladi
 class Guard extends Component {
   state = { failed: false }
@@ -168,13 +188,18 @@ class Guard extends Component {
 }
 
 export function CarParts({ cfg, parts, findMeshes, onShown }) {
+  const useStore = useCarStore()
   const build = useStore((s) => s.build)
   return activeParts(build, cfg).map((part) => {
     const Part = part.slot === 'rim' ? RimPart : BodyPart
     return (
       <Guard key={part.id} id={part.id}>
         <Suspense fallback={null}>
-          <Part part={part} place={part.cars[cfg.id]} parts={parts} findMeshes={findMeshes} onShown={onShown} />
+          {part.slot === 'spoiler' ? (
+            <OnTail doors={parts.doors}><Part part={part} place={part.cars[cfg.id]} parts={parts} findMeshes={findMeshes} onShown={onShown} /></OnTail>
+          ) : (
+            <Part part={part} place={part.cars[cfg.id]} parts={parts} findMeshes={findMeshes} onShown={onShown} />
+          )}
         </Suspense>
       </Guard>
     )

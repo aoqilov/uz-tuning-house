@@ -1,10 +1,10 @@
-import { useEffect, useLayoutEffect, useMemo } from 'react'
+import { Suspense, useEffect, useLayoutEffect, useMemo } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
 import { matOf } from '../data'
-import { STEER_PADDLES, STEER_RINGS, STEER_TOP_MATS, steerOpt } from '../steering'
-import { useActiveCar, useStore } from '../store'
+import { STEER_PADDLES, STEER_RINGS, STEER_SHAPES, STEER_TOP_MATS, steerOpt, steerUrl } from '../steering'
+import { activeCar, useCarStore } from '../store'
 import { setSurface, surfaceLayer } from './surfaces'
 
 // BYD ruli. Geometriya — public/models/byd-steering.glb (tools/blender/make_byd_steering.py),
@@ -121,11 +121,27 @@ function createMaterials(m, aniso) {
 
 const FLAT = new Set(['steer_logo', 'steer_icons', 'steer_decal'])
 
+// Shakl almashganda yangi fayl yuklanguncha zavod ruli turadi (u mashina bilan birga yuklangan)
 export function SteeringWheel({ m, cfg }) {
-  const { scene } = useGLTF(cfg.url, '/draco/')
-  const car = useActiveCar()
+  const useStore = useCarStore()
+  const shape = useStore((s) => s.build.steer.shape)
+  const open = useStore((s) => s.shop.at(-1) === 'steering')
   const aniso = useThree((s) => s.gl.capabilities.getMaxAnisotropy())
   const mats = useMemo(() => createMaterials(m, aniso), [m, aniso])
+  useEffect(() => {
+    if (open) for (const id of Object.keys(STEER_SHAPES)) useGLTF.preload(steerUrl(cfg, id), '/draco/')
+  }, [open, cfg])
+  return (
+    <Suspense fallback={<Wheel mats={mats} m={m} cfg={cfg} url={cfg.url} />}>
+      <Wheel key={shape} mats={mats} m={m} cfg={cfg} url={steerUrl(cfg, shape)} />
+    </Suspense>
+  )
+}
+
+function Wheel({ mats, m, cfg, url }) {
+  const useStore = useCarStore()
+  const { scene } = useGLTF(url + useStore((st) => st.inst ?? ''), '/draco/')
+  const car = useStore(activeCar)
   const meshes = useMemo(() => {
     const out = {}
     scene.traverse((o) => o.isMesh && (out[o.name] = o))
@@ -152,7 +168,7 @@ export function SteeringWheel({ m, cfg }) {
       mats.by.steer_paddle.color.set(p.color)
       mats.by.steer_paddle.metalness = p.metalness
     }
-    meshes.steer_marker.visible = s.marker !== 'stock'
+    if (meshes.steer_marker) meshes.steer_marker.visible = s.marker !== 'stock'
     if (s.marker !== 'stock') mats.by.steer_marker.color.set(s.marker)
     setSurface(mats.by.steer_grip, gripMat)
     setSurface(mats.by.steer_top, STEER_TOP_MATS.includes(s.topMat) ? s.topMat : gripMat)

@@ -1,0 +1,27 @@
+{
+  "slot": "rear",
+  "label": "Street diffuzor",
+  "desc": "To'rt qanotchali diffuzor, qora qoplama",
+  "price": 6900000,
+  "materials": {
+    "trim": "trim",
+    "black": "black"
+  },
+  "source": {
+    "author": "UZ Tuning House (o'zimiz yasadik, tools/blender/make_byd_aero.py)",
+    "license": "loyihaniki"
+  },
+  "cars": {
+    "byd-song-plus": {
+      "fit": {},
+      "restyle": [
+        {
+          "nodes": [
+            "Object_78"
+          ],
+          "mat": "black"
+        }
+      ]
+    }
+  }
+}

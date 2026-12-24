@@ -10,6 +10,10 @@
     "preview": "vite preview",
     "optimize:byd": "node tools/split-bumper.mjs models/2024_byd_seal_u_dm-i.glb models/byd-seal-u-split.glb && gltf-transform optimize models/byd-seal-u-split.glb public/models/byd-seal-u.glb --compress draco --texture-compress webp --texture-size 2048 --flatten false --join false --simplify false --instance false --palette false",
     "kits:byd": "node tools/blender/run.mjs make_byd_kits.py -- models/byd-seal-u-split.glb models/byd-kits-raw.glb && gltf-transform optimize models/byd-kits-raw.glb public/models/byd-kits.glb --compress draco --texture-compress false --prune-attributes false --flatten false --join false --simplify false --instance false --palette false",
+    "aero:byd": "node tools/aero.mjs",
+    "aero:malibu": "node tools/aero-malibu.mjs",
+    "steering:shapes": "node tools/steering-shapes.mjs",
+    "wings": "node tools/wings.mjs",
     "salon:byd": "node tools/blender/run.mjs split_byd_interior.py -- models/2024_byd_seal_u_dm-i.glb models/byd-salon-raw.glb blend=models/byd-salon.blend && npm run optimize:byd-salon",
     "optimize:byd-salon": "gltf-transform webp models/byd-salon-raw.glb models/byd-salon-webp.glb --quality 92 --effort 90 && gltf-transform optimize models/byd-salon-webp.glb public/models/byd-seal-u-salon.glb --compress draco --texture-compress false --texture-size 2048 --flatten false --join false --simplify false --instance false --palette false",
     "seats:byd": "node tools/seat-map.mjs models/byd-seats-2048.png public/models/byd-seats.webp",
@@ -20,7 +24,8 @@
     "part:fit": "node tools/model/add-part.mjs fit",
     "car:add": "node tools/model/add-car.mjs",
     "model:shot": "node tools/model/shot.mjs",
-    "model:check": "node tools/model/check.mjs"
+    "model:check": "node tools/model/check.mjs",
+    "usta": "node tools/usta.mjs"
   },
   "dependencies": {
     "@react-three/drei": "^10.7.9",

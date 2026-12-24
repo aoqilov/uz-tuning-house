@@ -12,6 +12,7 @@ Foydalanuvchiga o'zbekcha javob bering. `.zip` ni `kiruvchi/` ichida yangi bo'sh
    Asl fayl `models/<id>/` da saqlanadi, saytdagisi `public/models/<id>.glb`. 7 MB va 400 ming uchburchakdan oshmasin.
 3. **Sozlama:** buyruq chiqargan namunani `src/data.js` ga yozing, `CARS` dagi "3D MODEL KERAK" qatorini shunga almashtiring.
    Namuna sifatida `MALIBU` ga qarang. Taxmin qilingan nomlarni tekshiring.
+   Poyga uchun kuchi, vazni va uzatmalarini `src/race/specs.js` ga qo'shing (yozilmasa umumiy qiymat ishlatiladi).
 4. **Suratga olish:** `npm run model:shot -- --car cobalt --view home,part_side,part_rear,plate,plate_rear,interior --set '{"paint":"#b5121b"}'`,
    chiqqan rasmni Read bilan ko'ring. Tekshiring:
    - oldi to'g'ri tomondami (`normalize.flip`), g'ildiraklar yerdami va to'rttasi ham aylanish markazidami;
@@ -20,7 +21,9 @@ Foydalanuvchiga o'zbekcha javob bering. `.zip` ni `kiruvchi/` ichida yangi bo'sh
    - podveska: `--set '{"drop":5,"camber":4}'`.
 5. **Detallar:** `npm run model:check` universal detallardan qaysi biri moslanmaganini aytadi.
    Har biriga `npm run part:fit -- <id> --cars cobalt`, keyin `detal-qoshish` skill'idagi 4-bosqich.
-6. **Yakun:** `npx vite build --outDir D:/tn-temp/dist-parts --emptyOutDir`, README → "Modellar va litsenziyalar" ga qator.
+6. **Disk va bo'yoq:** `MALIBU` dagidek `wheelKit` (disk/balon chegaralari, arkani o'lchab), `panels` (kapot, tom, ko'zgu joylari) va `vinylY` ni yozing,
+   suratda tekshiring: `--set '{"rimModel":"ysplit","vinyl":"center","panels":{"hood":"carbon"}}'`.
+7. **Yakun:** `npx vite build --outDir D:/tn-temp/dist-parts --emptyOutDir`, README → "Modellar va litsenziyalar" ga qator.
 
-Hozircha faqat BYD'da bor va kontur/o'lchamlari unga xos: ochiladigan eshiklar (`doors`), tiniq salon (`cabin`), disk o'lchami (`wheelKit`).
+Hozircha faqat BYD'da bor va kontur/o'lchamlari unga xos: ochiladigan eshiklar (`doors`), tiniq salon (`cabin`), rul shakllari (`steer`), yukxona audiosi (`audio`).
 Bularni boshqa mashinaga o'z-o'zidan yoqmang; kerak bo'lsa alohida ish sifatida taklif qiling.

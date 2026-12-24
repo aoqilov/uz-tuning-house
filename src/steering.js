@@ -6,6 +6,7 @@
 // ─────────────────────────────────────────────────────────────
 
 export const DEFAULT_STEER = {
+  shape: 'stock', // STEER_SHAPES kaliti
   top: 'stock', // ustki charm rangi ('stock' — ushlagich bilan bir xil)
   topMat: 'stock', // ustki charm materiali: SALON_MATS kaliti
   stitch: 'stock', // tikuv rangi ('stock' — "Kant va tikuv" rangida)
@@ -14,6 +15,15 @@ export const DEFAULT_STEER = {
   ring: 'stock', // STEER_RINGS kaliti
   paddle: 'stock', // STEER_PADDLES kaliti
 }
+
+// Chambar shakli — alohida GLB: public/models/byd-steering-<kalit>.glb (npm run steering:shapes)
+export const STEER_SHAPES = {
+  stock: { label: 'Zavod', desc: 'Pasti sal yassi', price: 0 },
+  round: { label: 'Klassik', desc: 'To\'liq dumaloq', price: 3_200_000 },
+  sport: { label: 'Sport', desc: 'Usti va pasti yassi', price: 4_500_000 },
+  yoke: { label: 'Yoke', desc: 'Usti ochiq, samolyotdagidek', price: 6_800_000 },
+}
+export const steerUrl = (cfg, shape) => (shape !== 'stock' && Object.hasOwn(STEER_SHAPES, shape) ? cfg.url.replace('.glb', `-${shape}.glb`) : cfg.url)
 
 export const STEER_TOP_MATS = ['nappa', 'leather', 'perf', 'alcantara', 'carbon']
 
@@ -52,7 +62,7 @@ export const STEER_PRESETS = [
   { name: "Ko'k sport", desc: "Ko'k nappa + teshikli qora", color: '#21408c', mat: 'stock', set: { top: '#121315', topMat: 'perf', stitch: '#e8e8e8' } },
   {
     name: 'Karbon GT', desc: 'Alkantara, karbon, lepestka', color: '#121315', mat: 'alcantara',
-    set: { top: '#3a3d42', topMat: 'carbon', stitch: '#d3101f', marker: '#d3101f', trim: 'carbon', ring: 'black', paddle: 'metal' },
+    set: { top: '#3a3d42', topMat: 'carbon', stitch: '#d3101f', marker: '#d3101f', trim: 'carbon', ring: 'black', paddle: 'metal', shape: 'sport' },
   },
   { name: 'Lyuks', desc: 'Karamel va jigarrang', color: '#a0612e', mat: 'stock', set: { top: '#5b331f', topMat: 'leather', stitch: '#e8e8e8', trim: 'metal', ring: 'gold' } },
 ]
@@ -68,8 +78,8 @@ export function steerItems(b, car) {
   if (s.top !== 'stock') out.push(['Rul — ustki qism rangi', PRICE.top])
   if (STEER_TOP_MATS.includes(s.topMat)) out.push(['Rul — ustki qism materiali', PRICE.topMat])
   if (s.stitch !== 'stock') out.push(['Rul — tikuv', PRICE.stitch])
-  if (s.marker !== 'stock') out.push(['Rul — «soat 12» belgisi', PRICE.marker])
-  for (const [k, map, name] of [['trim', STEER_TRIMS, 'kegaylar'], ['ring', STEER_RINGS, 'emblema halqasi'], ['paddle', STEER_PADDLES, 'lepestkalar']]) {
+  if (s.marker !== 'stock' && s.shape !== 'yoke') out.push(['Rul — «soat 12» belgisi', PRICE.marker])
+  for (const [k, map, name] of [['shape', STEER_SHAPES, 'shakli'], ['trim', STEER_TRIMS, 'kegaylar'], ['ring', STEER_RINGS, 'emblema halqasi'], ['paddle', STEER_PADDLES, 'lepestkalar']]) {
     const o = steerOpt(map, s[k])
     if (o.price) out.push([`Rul — ${name}: ${o.label}`, o.price])
   }

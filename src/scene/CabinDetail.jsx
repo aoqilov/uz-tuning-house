@@ -2,7 +2,7 @@ import { Fragment, useLayoutEffect, useMemo, useRef } from 'react'
 import { createPortal, useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
-import { useStore } from '../store'
+import { useCarStore } from '../store'
 import { DOOR_STITCH, doorGeometries } from './doors'
 import { Seats } from './Seats.jsx'
 import { SteeringWheel } from './SteeringWheel'
@@ -184,6 +184,7 @@ function Doors({ m, doors }) {
 const WHITE = new THREE.Color('#cfe2ff')
 
 export function CabinDetail({ m, doors, steer }) {
+  const useStore = useCarStore()
   const tmp = useMemo(() => new THREE.Color(), [])
   // nurli chiziqlar ambient yorug'lik rangida yonadi (o'chiq bo'lsa — oqish, xira)
   useFrame((_, dt) => {

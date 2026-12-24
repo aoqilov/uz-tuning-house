@@ -1,0 +1,19 @@
+{
+  "slot": "spoiler",
+  "label": "Ikki qavatli tom qanoti",
+  "desc": "Ustma-ust ikki plastinka, yonida qanotchalar",
+  "price": 7400000,
+  "materials": {
+    "trim": "trim",
+    "black": "black"
+  },
+  "source": {
+    "author": "UZ Tuning House (o'zimiz yasadik, tools/blender/make_wings.py)",
+    "license": "loyihaniki"
+  },
+  "cars": {
+    "byd-song-plus": {
+      "fit": {}
+    }
+  }
+}

@@ -18,7 +18,16 @@ public/parts/<id>.glb     siqilgan detallar
 src/parts/list/<id>.json  detal: slot, narx, material rollari, cars → har bir mashinadagi joylashuvi
 src/parts/slots.js        detal turlari (SLOTS) va material rollari (ROLES)
 src/data.js               mashinalar, ranglar, narxlar, kameralar
+src/menu.js               tuning menyusi daraxti (Kuzov, Bo'yoq, Maxsus, Salon); ko'rinishi — src/ui/Tune.jsx
+src/sound.js              tovush va musiqa (o'z trekingiz — src/music/*.mp3)
 src/scene/CarParts.jsx    detallarni mashinaga o'rnatish
+src/scene/bodypaint.js    qismlarni alohida bo'yash va vinillar (mashinada: panels, vinylY)
+src/scene/NightStreet.jsx  asosiy muhit "Tungi ko'cha" (fon kamera bilan buriladi; yorug'lik vertex rangida)
+src/scene/CityMall.jsx    "Tashkent City" muhiti: savdo markazi maydoni (burilishi NightStreet dagi StreetYaw bilan bir xil)
+src/scene/wheels.js       disk modellari (o'lcham chegarasi: mashinaning wheelKit maydoni)
+src/scene/TrunkAudio.jsx  yukxona audiosi (BYD)
+src/race/                 drag poyga (1000 m): sim.js — fizika (sof JS), specs.js — mashina kuchi/vazni, race.js — holat va boshqaruv
+tools/usta.mjs            usta paketi: chizma, 1:1 andoza, STL → usta/<detal>/ (npm run usta -- <detal>)
 tools/model/              inspect, part:add, part:fit, car:add, model:shot, model:check
 ```
 

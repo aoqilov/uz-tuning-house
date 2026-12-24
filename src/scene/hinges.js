@@ -93,14 +93,14 @@ function splitByOutline(tri, poly) {
  * kesilgani — root koordinatasidagi yangi mesh bo'lib eshik guruhiga o'tadi.
  * whole: mayda bo'laklar (tutqich, ko'zgu) va oynalar kesilmaydi — markazi qayerda bo'lsa, o'sha yoqda.
  */
-function carve(mesh, regions, { whole = false, name = mesh.name } = {}) {
+function carve(mesh, regions, { whole = false, name = mesh.name, proj = (w) => [w.z, w.y], pick } = {}) {
   const g = mesh.geometry
   const attrs = Object.entries(g.attributes)
   const pos = g.attributes.position
   const n = g.index ? g.index.count : pos.count
   const ix = (i) => (g.index ? g.index.getX(i) : i)
   const W = Array.from({ length: pos.count }, (_, i) => new THREE.Vector3().fromBufferAttribute(pos, i).applyMatrix4(mesh.matrixWorld))
-  const read = (i) => ({ p: [W[i].z, W[i].y], v: attrs.flatMap(([, a]) => Array.from({ length: a.itemSize }, (_, k) => a.getComponent(i, k))) })
+  const read = (i) => ({ p: proj(W[i]), v: attrs.flatMap(([, a]) => Array.from({ length: a.itemSize }, (_, k) => a.getComponent(i, k))) })
 
   // bog'langan bo'laklar
   const comp = new Map()
@@ -143,11 +143,12 @@ function carve(mesh, regions, { whole = false, name = mesh.name } = {}) {
       continue
     }
     const x = [W[a].x, W[b].x, W[c].x]
-    const side = Math.min(...x) > 0.5 ? 1 : Math.max(...x) < -0.5 ? -1 : 0
+    // pick — yon eshikdan boshqa kesim (orqa eshik): uchburchakni o'zi tanlaydi
+    const side = pick ? (pick(W[a], W[b], W[c]) ? 1 : 0) : Math.min(...x) > 0.5 ? 1 : Math.max(...x) < -0.5 ? -1 : 0
     let rest = [tri]
     if (side)
       for (const r of regions) {
-        if (r.door.side !== side) continue
+        if (!pick && r.door.side !== side) continue
         rest = rest.flatMap((q) => splitByOutline(q, r.poly)).filter((q) => {
           const isIn = inside(r.poly, (q[0].p[0] + q[1].p[0] + q[2].p[0]) / 3, (q[0].p[1] + q[1].p[1] + q[2].p[1]) / 3)
           if (isIn) out.get(r).push(q)
@@ -269,6 +270,108 @@ function backing(outline, ring, side) {
   return toCreasedNormals(g, 0.6)
 }
 
+/* ── Orqa eshik (yukxona) ──
+   Kontur orqadan ko'rinishda: [x, t], t = y − 0.6·z — bamperdan tomgacha uzluksiz o'sadi, shuning uchun
+   tik yuza ham, tomning orqa qismi ham bitta tekis kontur bilan kesiladi. Chizig'i modeldagi "joints" dan. */
+const SKEW = 0.6
+const TAIL_HALF = [
+  [0, -0.724], [0.3, -0.712], [0.54, -0.691], [0.6, -0.626], [0.65, -0.562], [0.67, -0.516], [0.68, -0.472], [0.69, -0.398], [0.69, -0.28],
+  [0.692, -0.133], [0.69, -0.092], [0.68, -0.038], [0.66, 0.038], [0.64, 0.12], [0.632, 0.26], [0.638, 0.45], [0.645, 0.578], [0.5, 0.626],
+  [0.3, 0.646], [0, 0.658],
+]
+const TAIL = [...TAIL_HALF, ...TAIL_HALF.slice(1, -1).map(([x, t]) => [-x, t]).reverse()]
+const TAIL_HINGE = [0, 1.6, 1.63]
+const skew = (w) => [w.x, w.y - SKEW * w.z]
+const carveTail = (mesh, door, name = mesh.name) =>
+  carve(mesh, [{ door, poly: TAIL }], { name, proj: skew, pick: (a, b, c) => Math.min(a.z, b.z, c.z) > 1.5 && Math.min(a.y, b.y, c.y) > 0.6 })
+
+function buildTail(root, group, nameOf, black, add, jamb) {
+  const pivot = new THREE.Group()
+  const inner = new THREE.Group()
+  pivot.name = 'door_tail'
+  pivot.userData.door = 'tail'
+  pivot.position.set(...TAIL_HINGE)
+  inner.position.copy(pivot.position).negate()
+  pivot.add(inner)
+  group.add(pivot)
+  const door = { key: 'tail', axis: 'x', angle: -1.36, pivot, inner }
+
+  const targets = []
+  const box = new THREE.Box3()
+  root.traverse((o) => {
+    if (o.isMesh && o.userData.orig && !o.userData.zone && !/^bumper_|^wheel_/.test(o.name) && !/^wheel_/.test(o.parent.name) && box.setFromObject(o).max.z > 1.6) targets.push(o)
+  })
+  const shell = targets.filter((o) => ['CarPaint', 'Black_Plastic_Map_B', 'Blask_Shine_Map_B', 'glas', 'red_glass'].includes(o.userData.orig.material.name))
+
+  // konturdagi nuqtaning kuzov yuzasidagi o'rni (nur qiya: t o'zgarmaydi)
+  const ray = new THREE.Raycaster()
+  const dir = new THREE.Vector3(0, -SKEW, -1).normalize()
+  const hit = (x, t) => {
+    ray.set(new THREE.Vector3(x, t + SKEW * 3, 3), dir)
+    return ray.intersectObjects(shell, false).find((h) => h.point.z > 1.5)?.point
+  }
+  const at = (x, t) => {
+    for (let k = 1; k > 0.9; k -= 0.01) {
+      const p = hit(x * k, t)
+      if (p) return p.setX(x)
+    }
+    return new THREE.Vector3(x, t + SKEW * 1.9, 1.9)
+  }
+  const flat = densify(TAIL).map((p) => [p.z, p.y])
+  const ring = flat.map(([x, t]) => at(x, t))
+  const mids = ring.map((p, i) => p.clone().add(ring[(i + 1) % ring.length]).add(ring[(i + ring.length - 1) % ring.length]).divideScalar(3))
+  mids.forEach((p, i) => ring[i].copy(p))
+  const C = new THREE.Vector3(0, 1.05, 1.5)
+  const toward = (p, d) => p.clone().addScaledVector(C.clone().sub(p).normalize(), d)
+  const surface = (v) => {
+    const g = new THREE.BufferGeometry()
+    g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3))
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array((v.length / 3) * 2), 2))
+    return toCreasedNormals(g, 0.6)
+  }
+  const band = (A, B) => {
+    const v = []
+    A.forEach((a, i) => {
+      const j = (i + 1) % A.length
+      for (const p of [a, A[j], B[j], a, B[j], B[i]]) v.push(p.x, p.y, p.z)
+    })
+    return surface(v)
+  }
+  // kuzovdagi o'yiq va eshik qalinligi
+  const deep = ring.map((p) => toward(p, 0.11))
+  add(group, band(ring.map((p) => toward(p, 0.003)), deep), jamb)
+  const rubber = deep.map((p) => toward(p, 0.02))
+  add(group, band(deep, rubber), black)
+  const back = ring.map((p) => toward(p, 0.055))
+  add(inner, band(ring.map((p) => toward(p, 0.006)), back), jamb)
+
+  // eshikning ichki paneli: oyna o'rni ochiq
+  const S = 0.05
+  const v = []
+  for (let x = -0.7; x < 0.7; x += S)
+    for (let t = -0.75; t < 0.7; t += S) {
+      const [cx, ct] = [x + S / 2, t + S / 2]
+      if (Math.abs(cx) < 0.55 && ct > 0.1 && ct < 0.5) continue
+      const c = [[x, t], [x + S, t], [x + S, t + S], [x, t + S]].map((p) => ({ p, v: [] }))
+      for (const tri of [[c[0], c[1], c[2]], [c[0], c[2], c[3]]])
+        for (const q of splitByOutline(tri, TAIL))
+          if (inside(TAIL, (q[0].p[0] + q[1].p[0] + q[2].p[0]) / 3, (q[0].p[1] + q[1].p[1] + q[2].p[1]) / 3))
+            for (const k of q) {
+              const p = toward(at(...k.p), 0.055)
+              v.push(p.x, p.y, p.z)
+            }
+    }
+  add(inner, surface(v), black)
+  for (const o of targets) carveTail(o, door, nameOf(o)) // o'lchovlardan keyin: nurlar butun kuzovga tushsin
+
+  // yukxona ichi: pol, yonlar, o'rindiq orqasi
+  const felt = new THREE.MeshStandardMaterial({ name: 'door_felt', color: '#1a1c1f', roughness: 0.96, side: THREE.DoubleSide })
+  add(group, new RoundedBoxGeometry(1.36, 0.02, 0.93, 2, 0.006).translate(0, 0.69, 1.735), felt)
+  for (const side of [-1, 1]) add(group, new RoundedBoxGeometry(0.02, 0.5, 0.82, 2, 0.006).translate(side * 0.675, 0.94, 1.69), felt)
+  add(group, new RoundedBoxGeometry(1.36, 0.6, 0.02, 2, 0.006).translate(0, 0.99, 1.285), felt)
+  return door
+}
+
 /** root — mashina guruhi (metr). Qaytaradi: { group, list: [{ key, side, pivot, inner, angle }], carveSalon } */
 export function buildHinges(root, nameOf) {
   const group = new THREE.Group()
@@ -327,13 +430,17 @@ export function buildHinges(root, nameOf) {
     add(group, new RoundedBoxGeometry(0.06, 0.004, 0.46, 2, 0.0015).translate(side * 0.775, 0.414, 0.52), black)
     add(group, pillarGeometry(side), jamb)
   }
+  const tail = buildTail(root, group, nameOf, black, add, jamb)
+  list.push(tail)
   root.add(group)
   root.updateMatrixWorld(true)
 
   // Salon qismlari: ichki panel va oyna osti reykasi eshik bilan ketadi
+  const sides = list.filter((d) => d !== tail)
   const carveSalon = ({ doors, headliner }) => [
-    ...carve(doors, list.map((door) => ({ door, poly: door.card }))),
-    ...carve(headliner, list.map((door) => ({ door, poly: door.ledge }))),
+    ...carve(doors, sides.map((door) => ({ door, poly: door.card }))),
+    ...carve(headliner, sides.map((door) => ({ door, poly: door.ledge }))),
+    ...carveTail(headliner, tail),
   ]
   return { group, list, carveSalon }
 }

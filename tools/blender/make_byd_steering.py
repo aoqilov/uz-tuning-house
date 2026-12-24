@@ -2,6 +2,7 @@
 BYD Song Plus (Seal U) — rul. Butunlay kodda yasaladi (begona model yoki rasm ishlatilmaydi).
 
   node tools/blender/run.mjs make_byd_steering.py -- models/byd-steering-raw.glb [blend=models/byd-steering.blend] [render=papka]
+  shape=sport | yoke | round — boshqa chambar shakllari (npm run steering:shapes)
 
 Koordinatalar — rulning o'ziniki: metr, x o'ngga, y yuqoriga (rul tekisligida), z haydovchiga; 0 — chambar markazi.
 Saytda src/scene/SteeringWheel.jsx uni mashinadagi rul o'rniga qo'yadi (joyi — src/data.js → steer).
@@ -182,11 +183,16 @@ def cut(V, F, fn, level, jump, project, eps=1.2e-4):
 
 
 # ── 1. Chambar ─────────────────────────────────────────────────
-R_OUT, RC, FLAT = .195, .1775, -.1655  # tashqi radius, o'q chizig'i radiusi, pastki tekislangan qism (o'q)
+R_OUT, RC = .195, .1775  # tashqi radius, o'q chizig'i radiusi
+SHAPE = OPTS.get('shape', 'stock')
+# tekislangan qism (o'q): pasti, usti (None — dumaloq)
+FLAT, FLAT_TOP = {'stock': (-.1655, None), 'sport': (-.151, .15), 'yoke': (-.151, None), 'round': (-.1775, None)}[SHAPE]
+Y_CUT = .088 if SHAPE == 'yoke' else None  # yoke: chambar shu balandlikda tugaydi
 
 
 def ring2(x, y):  # o'q chizig'idan tekislikdagi masofa (tashqariga +)
-    return smax(np.hypot(x, y) - RC, FLAT - y, .045)
+    d = smax(np.hypot(x, y) - RC, FLAT - y, .045)
+    return d if FLAT_TOP is None else smax(d, y - FLAT_TOP, .06)
 
 
 # θ → o'q nuqtasi va yoy uzunligi
@@ -222,7 +228,8 @@ def leather(P):
     # yon kegayga o'tadigan charm "bo'yin"
     q = np.abs(np.c_[np.abs(P[:, 0]) - .156, P[:, 1] + .008, P[:, 2] + .001]) - np.array([.008, .024, .002])
     neck = np.linalg.norm(np.maximum(q, 0), axis=1) + np.minimum(q.max(1), 0) - .0098
-    return smin(tube, neck, .02)
+    d = smin(tube, neck, .02)
+    return d if Y_CUT is None else smax(d, P[:, 1] - Y_CUT, .024)  # uchi yumaloq
 
 
 def on_leather(V):
@@ -236,7 +243,7 @@ def phi(P):  # chambar kesimidagi burchak: 0 — tashqariga, 90° — haydovchig
     return np.arctan2(P[:, 2], ring2(P[:, 0], P[:, 1]))
 
 
-Y_TOP = .1  # ustki charm shu balandlikdan boshlanadi
+Y_TOP = .046 if SHAPE == 'yoke' else .1  # ustki charm shu balandlikdan boshlanadi
 
 
 def zone_raw(P):
@@ -264,7 +271,8 @@ def seam(P):
 def seam_mask(P):  # yon kegaylar va pastki kegay oldida tikuv yo'q
     t = np.degrees(np.arctan2(P[:, 1], np.abs(P[:, 0])))
     step = lambda x: 1 / (1 + np.exp(-x / .8))
-    return step(t - 14) + step(-20 - t) * step(t + 71)
+    m = step(t - 14) + step(-20 - t) * step(t + 71)
+    return m if Y_CUT is None else m * step((Y_CUT - .02 - P[:, 1]) * 400)
 
 
 def groove(P):
@@ -306,6 +314,8 @@ lift = .0007 * (1 - (T / .0085) ** 8)
 ang = math.pi / 2 - T / RC
 r = RC + (a0 + lift) * np.cos(Q)
 V = np.stack([r * np.cos(ang), r * np.sin(ang), (b0 + lift) * np.sin(Q)], -1).reshape(-1, 3)
+if FLAT_TOP is not None:  # ustki tekis qismda belgi ham tekis
+    V = np.stack([T, np.interp(math.pi / 2, TH, AX[:, 1]) + (a0 + lift) * np.cos(Q), (b0 + lift) * np.sin(Q)], -1).reshape(-1, 3)
 V = np.array(V)
 base = on_leather(V)
 nn = unit(grad(leather, base))
@@ -317,7 +327,7 @@ def grid_faces(nu, nv):
     return np.concatenate([np.c_[i, i + nv, i + nv + 1], np.c_[i, i + nv + 1, i + 1]])
 
 
-part('steer_marker').add(V, nn, grid_faces(len(t), len(p)), np.c_[T.ravel(), Q.ravel() * .0179])
+if Y_CUT is None: part('steer_marker').add(V, nn, grid_faces(len(t), len(p)), np.c_[T.ravel(), Q.ravel() * .0179])
 
 
 # ── 2. Tikuv ───────────────────────────────────────────────────
@@ -426,8 +436,12 @@ def z_front(x, y):  # kegaylarning old yuzasi: chambarda baland, yostiq tomon bo
     return .0182 - .15 * (.16 - np.hypot(x, y))
 
 
+def leg(y):  # pastki oyoq uzunligi chambarning pastki qismiga moslanadi
+    return y if SHAPE == 'stock' else np.where(y < -.09, -.09 + (y + .09) * .0755 / (-FLAT - .09), y)
+
+
 def spokes(P):
-    x, y, z = P.T
+    x, y, z = P[:, 0], leg(P[:, 1]), P[:, 2]
     d = smax(spoke2(x, y), -hole2(x, y), .004)
     zf = z_front(x, y)
     # orqa tomoni chetga qarab yupqalashadi
@@ -435,19 +449,19 @@ def spokes(P):
 
 
 print('kegaylar...', round(time.time() - T0))
-V, F = surface(spokes, [-.168, -.168, -.03], [.168, .04, .022], .0025)
+V, F = surface(spokes, [-.168, -.168 if SHAPE != 'round' else -.18, -.03], [.168, .04, .022], .0025)
 part('steer_trim').add(V, unit(grad(spokes, V)), F, V[:, :2])
 
 ins2 = poly_sdf(chaikin(np.concatenate([p_ := px([(289, 455), (274, 455), (268, 470), (262, 488), (250, 509), (289, 509)]), (p_ * [-1, 1])[::-1][1:-1]]), 2))
 
 
 def insert(P):
-    x, y, z = P.T
+    x, y, z = P[:, 0], leg(P[:, 1]), P[:, 2]
     zf = z_front(x, y) + .0012
     return smax(smax(ins2(x, y), z - zf, .0025), (zf - .008) - z, .002)
 
 
-V, F = surface(insert, [-.032, -.166, -.012], [.032, -.12, .022], .0014)
+V, F = surface(insert, [-.032, -.166 if SHAPE != 'round' else -.18, -.012], [.032, -.12, .022], .0014)
 part('steer_insert').add(V, unit(grad(insert, V)), F, V[:, :2])
 
 # ── 4. Yostiq va emblema (aylanma jismlar) ─────────────────────

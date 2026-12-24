@@ -37,7 +37,6 @@ console.log(`\nsrc/data.js → CARS:
   credit: '${doc.getRoot().getAsset().extras?.author ?? 'MUALLIF VA LITSENZIYA'}',
   normalize: { length: ${+a.uzunlik}, flip: true }, // oldi teskari chiqsa — flip: false
   defaultPaint: '#d9dcdf',
-  stats: { accel: 45, top: 48, handling: 48 },
   parts: {
     body: { mats: ${JSON.stringify(guess.body)} }, glass: { mats: ${JSON.stringify(guess.glass)} }, rims: { mats: ${JSON.stringify(guess.rims)} },
     headlights: { mats: ${JSON.stringify(guess.headlights)} }, taillights: { mats: ${JSON.stringify(guess.taillights)} }, hide: { mats: ${JSON.stringify(guess.plate)} },

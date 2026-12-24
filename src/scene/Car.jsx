@@ -2,15 +2,17 @@ import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, use
 import { useFrame, useThree } from '@react-three/fiber'
 import { ContactShadows, useGLTF, useTexture } from '@react-three/drei'
 import * as THREE from 'three'
-import { CARS, FINISHES, RIMS, STOCK_INCH, STOCK_TIRE, frontKit, matOf, wheelsOf } from '../data'
-import { useStore } from '../store'
+import { CARS, DEFAULT_BUILD, FINISHES, RIMS, frontKit, lampOf, matOf, vinylOf, wheelsOf } from '../data'
+import { useCarStore } from '../store'
 import { INTERIOR_ENV, makeZoneMaterial } from './salon'
 import { LicensePlates } from './Plate'
 import { CabinDetail } from './CabinDetail'
 import { PARTS } from '../parts'
-import { CarParts } from './CarParts'
+import { CarParts, OnTail } from './CarParts'
+import { TrunkAudio } from './TrunkAudio'
 import { buildHinges } from './hinges'
 import { createWheels } from './wheels'
+import { createBodyPaint } from './bodypaint'
 import { boxUV, createCabinMaterials, doorUV, splitMesh } from './cabin'
 import { setSurface } from './surfaces'
 
@@ -75,7 +77,7 @@ function prepareModel(scene, salon, cfg) {
   }
   root.updateMatrixWorld(true)
 
-  const wheels = cfg.wheels.split ? splitWheels(root, cfg.wheels) : namedWheels(scene, cfg.wheels.nodes)
+  const wheels = cfg.wheels.split ? splitWheels(root, cfg.wheels) : namedWheels(root, scene, cfg)
   // Ochiladigan eshiklar: kuzovdan kesiladi, pasaytirilganda kuzov bilan birga tushadi
   let doors = null
   if (cfg.doors) {
@@ -91,7 +93,34 @@ function prepareModel(scene, salon, cfg) {
   return (scene.userData.prepared = { root, chassis, wheels, salon, salonSrc, doors })
 }
 
-function namedWheels(scene, nodes) {
+// O'qi markazda bo'lgan guruh: mesh nuqtalari root koordinatalarida (metr), o'zi teskari surilgan
+function wheelGroup(root, key, center, list) {
+  const group = new THREE.Group()
+  group.name = `wheel_${key}`
+  group.position.copy(center)
+  group.rotation.order = 'ZYX' // camber dunyo Z o'qi atrofida qo'llanadi
+  for (const p of list) {
+    const m = new THREE.Mesh(p.geom, p.material)
+    m.name = p.name
+    m.position.copy(center).negate()
+    m.userData.orig = { material: p.material, x: m.position.x, y: m.position.y, rotX: 0 }
+    group.add(m)
+  }
+  root.add(group)
+  return { o: group, left: key[1] === 'l', baseX: center.x, baseRotX: 0 }
+}
+
+function namedWheels(root, scene, { wheels: { nodes }, wheelKit }) {
+  if (wheelKit)
+    return Object.entries(nodes).map(([key, name]) => {
+      const node = scene.getObjectByName(name)
+      const list = []
+      node.traverse((o) => o.isMesh && list.push({ geom: o.geometry.clone().applyMatrix4(o.matrixWorld), material: orig(o).material, name: o.name }))
+      const tire = list.find((p) => nameMatches(p.material.name, wheelKit.mesh.tire)).geom
+      tire.computeBoundingBox()
+      node.removeFromParent()
+      return wheelGroup(root, key, tire.boundingBox.getCenter(new THREE.Vector3()), list)
+    })
   return Object.entries(nodes)
     .map(([key, name]) => [key, scene.getObjectByName(name)])
     .filter(([, o]) => o)
@@ -144,19 +173,7 @@ function splitWheels(root, { split, hub }) {
 
   return keys.map((k) => {
     const center = hubBox[k].getCenter(new THREE.Vector3())
-    const group = new THREE.Group()
-    group.name = `wheel_${k}`
-    group.position.copy(center)
-    group.rotation.order = 'ZYX'
-    for (const p of quads[k]) {
-      const m = new THREE.Mesh(p.geom, p.material)
-      m.name = `${p.name}_${k}`
-      m.position.copy(center).negate()
-      m.userData.orig = { material: p.material, x: m.position.x, y: m.position.y, rotX: 0 }
-      group.add(m)
-    }
-    root.add(group)
-    return { o: group, left: k[1] === 'l', baseX: center.x, baseRotX: 0 }
+    return wheelGroup(root, k, center, quads[k].map((p) => ({ ...p, name: `${p.name}_${k}` })))
   })
 }
 
@@ -294,9 +311,12 @@ function createParts(prepared, cfg, maxAniso) {
     o.receiveShadow = !seeThrough(o.material)
   })
 
-  const wheelKit = cfg.wheelKit ? createWheels(prepared.wheels, rim) : null
+  const wheelKit = cfg.wheelKit ? createWheels(prepared.wheels, rim, cfg.wheelKit) : null
 
-  return { body, glass, rim, rimParts, wheelKit, lamps, cabin, ...salon, kit: createKitMaterials(body, maxAniso) }
+  const kit = createKitMaterials(body, maxAniso)
+  const paint = createBodyPaint(body, bodyMeshes, cfg, kit.trims.carbon.map, maxAniso)
+
+  return { body, paint, glass, rim, rimParts, wheelKit, lamps, headOn, cabin, ...salon, kit }
 }
 
 // 2×2 twill karbon to'qimasi (kodda chiziladi). Bitta tekstura — 16×16 tola, kit UV'lari metrda.
@@ -403,7 +423,8 @@ function makeGlowTexture() {
   return new THREE.CanvasTexture(c)
 }
 
-function Underglow({ on, color, size }) {
+// lit: false — faqat yerdagi dog', chiroqsiz (poygada: har bir chiroq hamma shaderni og'irlashtiradi)
+function Underglow({ on, color, size, lit }) {
   const mat = useRef()
   const light = useRef()
   const tex = useMemo(makeGlowTexture, [])
@@ -415,6 +436,7 @@ function Underglow({ on, color, size }) {
     mat.current.opacity = o
     mat.current.color.copy(tmp).multiplyScalar(2.4)
     mat.current.visible = o > 0.003
+    if (!light.current) return
     light.current.color.copy(tmp)
     light.current.intensity = o * 3
   })
@@ -425,27 +447,35 @@ function Underglow({ on, color, size }) {
         <planeGeometry args={size} />
         <meshBasicMaterial ref={mat} map={tex} transparent opacity={0} blending={THREE.AdditiveBlending} depthWrite={false} />
       </mesh>
-      <pointLight ref={light} position={[0, 0.12, 0]} distance={4} decay={2} intensity={0} />
+      {lit && <pointLight ref={light} position={[0, 0.12, 0]} distance={4} decay={2} intensity={0} />}
     </group>
   )
 }
 
-function HeadBeams({ on, pos }) {
+// single — ikki fara o'rniga o'rtada bitta keng nur (poyga)
+function HeadBeams({ on, pos, color, single }) {
   const [x, y, z] = pos
   const left = useRef()
   const right = useRef()
   const targets = useMemo(() => [new THREE.Object3D(), new THREE.Object3D()], [])
 
   useFrame((_, dt) => {
-    for (const l of [left.current, right.current]) l.intensity = damp(l.intensity, on ? 60 : 0, 6, dt)
+    for (const l of [left.current, right.current]) if (l) l.intensity = damp(l.intensity, on ? (single ? 90 : 60) : 0, 6, dt)
   })
 
+  if (single)
+    return (
+      <group>
+        <primitive object={targets[0]} position={[0, 0, z - 9]} />
+        <spotLight ref={left} position={[0, y, z - 0.7]} target={targets[0]} angle={0.55} penumbra={0.9} distance={30} decay={1.4} intensity={0} color={color} />
+      </group>
+    )
   return (
     <group>
       <primitive object={targets[0]} position={[-x - 0.3, 0, z - 6]} />
       <primitive object={targets[1]} position={[x + 0.3, 0, z - 6]} />
-      <spotLight ref={left} position={[-x, y, z]} target={targets[0]} angle={0.5} penumbra={0.7} distance={14} decay={1.5} intensity={0} color="#eaf2ff" />
-      <spotLight ref={right} position={[x, y, z]} target={targets[1]} angle={0.5} penumbra={0.7} distance={14} decay={1.5} intensity={0} color="#eaf2ff" />
+      <spotLight ref={left} position={[-x, y, z]} target={targets[0]} angle={0.5} penumbra={0.7} distance={14} decay={1.5} intensity={0} color={color} />
+      <spotLight ref={right} position={[x, y, z]} target={targets[1]} angle={0.5} penumbra={0.7} distance={14} decay={1.5} intensity={0} color={color} />
     </group>
   )
 }
@@ -492,7 +522,8 @@ function prepareKit(kitScene, parts) {
 // Tanlangan to'plamni mashinaga qo'yadi: detallar asl glTF sahnasi ichiga (masshtab, burilish va
 // pasaytirish o'zi qo'llanadi), zavod qismlari "restyle" qilinadi. Olib tashlanganda hammasi qaytadi.
 function BumperKit({ cfg, kitId, scene, parts, onShown }) {
-  const { scene: kitScene } = useGLTF(cfg.kits.url, DRACO)
+  const useStore = useCarStore()
+  const { scene: kitScene } = useGLTF(cfg.kits.url + useStore((s) => s.inst ?? ''), DRACO)
   const kit = useMemo(() => prepareKit(kitScene, parts), [kitScene, parts])
   const trim = useStore((s) => s.build.kitTrim)
 
@@ -525,13 +556,20 @@ function BumperKit({ cfg, kitId, scene, parts, onShown }) {
 
 const modelUrls = (cfg) => [cfg.url, cfg.salon?.url, cfg.steer?.url].filter(Boolean) // tartib muhim: Car birinchi ikkitasini oladi
 
-export function Car({ cfg }) {
-  const [{ scene }, salonGltf] = useGLTF(modelUrls(cfg), DRACO) // parallel yuklanadi
+// race — poyga uchun yengil holat: kam chiroq, oddiy oyna. Yurishni race/bake.js boshqaradi (raceBody belgili guruhlar)
+export function Car({ cfg, race }) {
+  const useStore = useCarStore()
+  const inst = useStore((s) => s.inst ?? '')
+  const [{ scene }, salonGltf] = useGLTF(modelUrls(cfg).map((u) => u + inst), DRACO) // parallel yuklanadi
   const salon = salonGltf?.scene ?? null
   const maxAniso = useThree((s) => s.gl.capabilities.getMaxAnisotropy())
   const parts = useMemo(() => setupCar(scene, salon, cfg, maxAniso), [scene, salon, cfg, maxAniso])
 
   const finish = useStore((s) => s.build.finish)
+  const vinyl = useStore((s) => vinylOf(s.build))
+  const vinylColor = useStore((s) => s.build.vinylColor)
+  const number = useStore((s) => s.build.plateText.replace(/\D/g, ''))
+  const lamp = useStore((s) => lampOf(s.build).color)
   const rimType = useStore((s) => s.build.rim)
   const neon = useStore((s) => s.build.neon)
   const neonColor = useStore((s) => s.build.neonColor)
@@ -559,6 +597,13 @@ export function Car({ cfg }) {
     applyFinish(parts.body, FINISHES[finish])
     applyFinish(parts.kit.trims.paint, FINISHES[finish])
   }, [finish, parts])
+
+  useLayoutEffect(() => parts.paint.vinyl(vinyl, vinylColor, number), [vinyl, vinylColor, number, parts])
+
+  useEffect(() => {
+    parts.headOn.emissive.set(lamp)
+    parts.kit.drl.emissive.set(lamp)
+  }, [lamp, parts])
 
   useEffect(() => {
     const r = RIMS[rimType]
@@ -588,20 +633,30 @@ export function Car({ cfg }) {
     for (const [zone, list] of Object.entries(parts.surfaces)) for (const m of list) setSurface(m, matOf(salonMats, zone))
   }, [salonMats, parts])
 
+  // Poygada oyna oddiy shaffof: haqiqiy "transmission" butun sahnani yana bir marta chizdiradi (ikki mashinada og'ir)
+  useLayoutEffect(() => {
+    if (!race) return
+    const g = parts.glass
+    const was = { transmission: g.transmission, transparent: g.transparent, opacity: g.opacity }
+    Object.assign(g, { transmission: 0, transparent: true, needsUpdate: true })
+    return () => void Object.assign(g, was, { needsUpdate: true })
+  }, [race, parts])
+
   // Rang va podveska — silliq o'tish bilan
   const s = useMemo(
-    () => ({ paint: new THREE.Color(), rim: new THREE.Color(), glass: new THREE.Color(), tmp: new THREE.Color(), drop: 0, camber: 0, offset: 0, inch: STOCK_INCH, tire: STOCK_TIRE }),
-    [],
+    () => ({ paint: new THREE.Color(), rim: new THREE.Color(), glass: new THREE.Color(), tmp: new THREE.Color(), drop: 0, camber: 0, offset: 0, ...wheelsOf(DEFAULT_BUILD, cfg).stock }),
+    [cfg],
   )
   useFrame((_, dt) => {
     const b = useStore.getState().build
     const k = 1 - Math.exp(-dt * 6)
 
     const open = useStore.getState().doors
-    for (const d of parts.doors?.list ?? []) d.pivot.rotation.y = damp(d.pivot.rotation.y, open[d.key] ? d.angle : 0, 3.2, dt)
+    for (const d of parts.doors?.list ?? []) d.pivot.rotation[d.axis ?? 'y'] = damp(d.pivot.rotation[d.axis ?? 'y'], open[d.key] ? d.angle : 0, 3.2, dt)
 
     parts.body.color.lerp(s.paint.set(b.paint === 'stock' ? cfg.defaultPaint : b.paint), k)
     parts.kit.trims.paint.color.copy(parts.body.color)
+    parts.paint.update(b, k)
     parts.rim.color.lerp(s.rim.set(b.rim === 'custom' ? b.rimColor : RIMS[b.rim].color), k)
     // DRL faralar bilan yonadi
     const drl = parts.kit.drl
@@ -609,6 +664,10 @@ export function Car({ cfg }) {
     parts.kit.tail.emissiveIntensity = drl.emissiveIntensity * 0.7
     const v = Math.max(0.004, Math.pow(1 - b.tint, 2.2))
     parts.glass.color.lerp(s.glass.setRGB(v, v, v), k)
+    if (race) {
+      parts.glass.color.set('#05070a')
+      parts.glass.opacity = 0.42 + 0.53 * b.tint
+    }
 
     // Salon zonalari (atlas shader): rang va "bo'yalganlik" darajasi silliq o'zgaradi
     for (const zone in parts.layers) {
@@ -637,9 +696,9 @@ export function Car({ cfg }) {
       const w = wheelsOf(b, cfg)
       s.inch = damp(s.inch, w.inch, 6, dt)
       s.tire = damp(s.tire, w.tire, 6, dt)
-      const R = (parts.wheelKit.R0 * s.tire) / STOCK_TIRE
-      parts.wheelKit.resize(s.inch, R)
-      lift += R - parts.wheelKit.R0
+      const grow = s.tire / w.stock.tire
+      parts.wheelKit.resize(s.inch, grow)
+      lift += parts.wheelKit.R0 * (grow - 1)
     }
 
     for (const c of parts.chassis) c.o.position.y = c.baseY + lift
@@ -659,20 +718,24 @@ export function Car({ cfg }) {
 
   return (
     <group>
-      <primitive object={parts.root} onClick={parts.doors ? onClick : undefined} />
-      {cfg.ao ? (
+      <primitive object={parts.root} userData-raceBody={race} onClick={parts.doors ? onClick : undefined} />
+      {race ? null : cfg.ao ? (
         <AoPlane url={cfg.ao} size={cfg.aoSize} />
       ) : (
         // AO teksturasi yo'q modellar uchun — bir marta hisoblanadigan kontakt soya
         <ContactShadows key={`${drop}|${tireD}|${kitShown}|${Object.values(shown).join()}`} position={[0, 0.008, 0]} scale={[2.6, 5.6]} far={1.2} blur={2.2} opacity={0.85} resolution={512} frames={1} />
       )}
-      <Underglow on={neon} color={neonColor} size={cfg.neonSize} />
-      <HeadBeams on={lights} pos={cfg.headlightPos} />
-      <CabinLight on={ambient} color={ambientColor} pos={cfg.ambientPos} />
-      <group ref={plates}>
-        <LicensePlates cfg={platesOf} />
+      <Underglow on={neon} color={neonColor} size={cfg.neonSize} lit={!race} />
+      <HeadBeams on={lights} pos={cfg.headlightPos} color={lamp} single={race} />
+      {!race && <CabinLight on={ambient} color={ambientColor} pos={cfg.ambientPos} />}
+      <group ref={plates} userData-raceBody={race}>
+        <LicensePlates cfg={platesOf && { front: platesOf.front }} />
+        <OnTail doors={parts.doors}>
+          <LicensePlates cfg={platesOf && { rear: platesOf.rear }} />
+        </OnTail>
         <CarParts cfg={cfg} parts={parts} findMeshes={findMeshes} onShown={onShown} />
-        {parts.cabin && <CabinDetail m={parts.cabin} doors={parts.doors.list} steer={cfg.steer} />}
+        {parts.cabin && <CabinDetail m={parts.cabin} doors={parts.doors.list.filter((d) => d.key !== 'tail')} steer={cfg.steer} />}
+        {cfg.audio && !race && <TrunkAudio />}
       </group>
       {kitId && (
         // to'plam yuklanguncha zavod bamperi ko'rinib turadi

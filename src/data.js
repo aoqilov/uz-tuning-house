@@ -24,7 +24,6 @@ const BYD_SONG_PLUS = {
   credit: '3D model: “2024 BYD Seal U DM-i” — ddiaz-design (Sketchfab), CC BY-NC-SA 4.0. Notijorat demo.',
   normalize: { length: 4.775, flip: true },
   defaultPaint: '#6b6f73',
-  stats: { accel: 55, top: 52, handling: 50 },
   parts: {
     body: { mats: ['CarPaint'] },
     glass: { nodes: [/^f_glss_\d+$/, /^b_glss_\d+$/] },
@@ -38,6 +37,7 @@ const BYD_SONG_PLUS = {
   // Rul (scene/SteeringWheel.jsx): chambar markazi va qiyaligi modeldagi asl ruldan o'lchangan
   steer: { url: '/models/byd-steering.glb', pos: [-0.397, 1.121, -0.408], tilt: 30.35 },
   doors: true, // ochiladigan eshiklar (scene/hinges.js — kontur shu modelga o'lchangan)
+  audio: true, // yukxona audiosi (scene/TrunkAudio.jsx) — orqa eshik ochiladi
   salonMats: true, // qoplama materialini almashtirish mumkin (SALON_MATS)
   zones: ['seats', 'inserts', 'piping', 'dash', 'lower', 'doors', 'console', 'steering', 'headliner', 'floor', 'trim'],
   // Tiniq salon (scene/CabinDetail.jsx): shu zonalarning zavod rangi zoneStock'dan bo'yaladi
@@ -50,7 +50,15 @@ const BYD_SONG_PLUS = {
   wheels: { split: ['Black_Rim', 'Chrome_Rim', 'tire', 'caliper1', 'Rim_Badges'], hub: 'tire' },
   // Disk modellari va o'lchamlari (scene/wheels.js). Zavod: 235/50 R19, balon diametri 72 sm.
   // Chegaralar g'ildirak arkasiga o'lchangan: 78 sm balon 5 sm pasaytirilganda ham tegmaydi.
-  wheelKit: { width: 235, inch: [17, 22], tire: [67, 78] },
+  wheelKit: { width: 235, stock: { inch: 19, tire: 72 }, inch: [17, 22], tire: [67, 78], mesh: { tire: ['tire'], brake: ['caliper1'], badge: ['Rim_Badges'] } },
+  // Alohida bo'yaladigan qismlar: box — modeldagi alohida bo'lak shu quti ichida; outline — ustdan (x, z) yarim kontur
+  // (BYD kapoti kuzov bilan yaxlit: chizig'i modeldagi "joints" dan olingan)
+  panels: {
+    hood: { outline: [[0, -2.215], [0.15, -2.208], [0.3, -2.192], [0.48, -2.155], [0.864, -1.813], [0.867, -1.727], [0.88, -0.91], [0.78, -0.9], [0, -0.9]] },
+    roof: { box: [[-0.8, 1.13, -1.06], [0.8, 1.73, 1.99]] },
+    mirrors: { box: [[0.81, 1.18, -0.82], [1.07, 1.36, -0.56]] },
+  },
+  vinylY: [0.42, 1.08], // yon vinil balandligi: ostona … oyna osti
   headlightPos: [0.72, 0.93, -2.0],
   ambientPos: [0, 1.0, -0.35],
   neonSize: [3.4, 6.6],
@@ -75,15 +83,15 @@ const BYD_SONG_PLUS = {
   },
   views: {
     home: { pos: [-5.0, 1.75, -5.8], target: [0, 0.8, 0] },
-    // nishon bamperdan chapga surilgan — bamper ekranning o'ng qismida, chapdagi panel to'smaydi
-    bumper: { pos: [-2.3, 0.68, -5.45], target: [0.34, 0.44, -2.2] },
+    bumper: { pos: [-2.5, 0.8, -5.75], target: [-0.06, 0.62, -1.9] }, // chapdagi ro'yxat va o'ngdagi reyting orasida
     paint: { pos: [-5.6, 2.7, -3.8], target: [0, 0.85, 0] },
     rims: { pos: [-2.9, 0.7, -2.7], target: [-0.81, 0.37, -1.36] },
     tires: { pos: [2.9, 0.7, -2.7], target: [0.81, 0.37, -1.36] },
-    tint: { pos: [-5.6, 1.45, 0.2], target: [0, 1.05, 0] },
+    part_spoiler: { pos: [-2.7, 2.35, 5.1], target: [0.1, 1.35, 1.5] },
+    tint: { pos: [-6.5, 1.5, 0.2], target: [0, 1.0, 0] },
     stance: { pos: [-4.8, 0.4, -3.2], target: [0, 0.5, 0] },
     neon: { pos: [-4.2, 0.6, 4.6], target: [0, 0.25, 0.2] },
-    engine: { pos: [-3.6, 2.6, -5.0], target: [0, 0.8, -1.4] },
+    trunk: { pos: [-1.0, 1.75, 4.6], target: [0.02, 1.02, 1.7] },
     interior: { pos: [0.06, 1.37, 0.16], target: [-0.1, 1.17, -0.18], close: true, fov: 66 },
     // salon qismlari (zona tanlanganda kamera shu yerga uchadi)
     salon_seats: { pos: [0.3, 1.32, -0.42], target: [-0.15, 0.85, 0.7], close: true, fov: 72 },
@@ -106,7 +114,6 @@ const FERRARI = {
   ao: '/models/ferrari_ao.png',
   aoSize: [0.655 * 4, 1.3 * 4],
   defaultPaint: '#b5121b',
-  stats: { accel: 80, top: 88, handling: 76 },
   parts: {
     body: { nodes: ['body'] },
     glass: { nodes: ['glass'] },
@@ -121,7 +128,15 @@ const FERRARI = {
   zoneStock: { seats: '#28282b', trim: '#3d1818' },
   rimsAlwaysCustom: true, // asl disk materiali xira — doim o'zimiznikini qo'yamiz
   wheels: { nodes: { fl: 'wheel_fl', fr: 'wheel_fr', rl: 'wheel_rl', rr: 'wheel_rr' } },
+  // fit — disk dizaynlari shu mashina balonining ichki radiusiga: 0.281 / 0.257
+  wheelKit: { width: 235, stock: { inch: 20, tire: 71 }, inch: [19, 22], tire: [68, 72], fit: 1.093, mesh: { tire: ['Tires'], brake: [/^brake/], badge: ['Ferrari_Yellow'] } },
   chassis: ['main', 'steering_wheel'], // pasaytirilganda pastga tushadigan qismlar
+  panels: {
+    hood: { box: [[-0.84, 0.53, -2.2], [0.84, 0.87, -0.85]] },
+    trunk: { box: [[-0.8, 0.84, 0.54], [0.8, 1.2, 2.2]], label: "Motor qopqog'i" },
+    mirrors: { box: [[0.85, 0.71, -0.66], [1.16, 0.96, -0.33]] },
+  },
+  vinylY: [0.24, 0.84],
   headlightPos: [0.62, 0.62, -2.05],
   ambientPos: [-0.05, 0.78, -0.25],
   neonSize: [3.2, 6.2],
@@ -143,7 +158,6 @@ const MALIBU = {
   credit: '3D model: “2019 Chevrolet Malibu LS Sedan” — ddiaz-design (Sketchfab), CC BY-NC-SA 4.0. Notijorat demo.',
   normalize: { length: 4.933, flip: true },
   defaultPaint: '#e2e4e6',
-  stats: { accel: 52, top: 56, handling: 54 },
   parts: {
     body: { mats: ['CarPaint1', 'CP_Sensor'] }, // CP_Sensor — bamperdagi parktronik datchiklari (kuzov rangida)
     glass: { mats: ['windows'] },
@@ -166,6 +180,15 @@ const MALIBU = {
   zoneStock: { seats: '#7d7e80', inserts: '#b9a98e', console: '#c9c1b2' },
   // to'rt g'ildirak alohida node'larda (Wheel_FL...), tormoz disklari — bitta mesh'da
   wheels: { split: { nodes: [/^Wheel_(FL|FR|RL|RR)$/, /discbrake/] }, hub: 'Tire' },
+  // asl disk cheti balonni yopib turadi (0.255 m) — fit: 0.255 / 0.267
+  wheelKit: { width: 225, stock: { inch: 17, tire: 70 }, inch: [17, 20], tire: [66, 71], fit: 0.955, mesh: { tire: ['Tire'], brake: ['Disk'], badge: ['Gold', 'Chrome'] } },
+  panels: {
+    hood: { box: [[-0.84, 0.8, -2.26], [0.84, 1.05, -1.04]] },
+    roof: { box: [[-0.69, 1.28, -0.41], [0.69, 1.5, 1.3]] },
+    trunk: { box: [[-0.67, 0.61, 1.87], [0.67, 1.15, 2.44]] },
+    mirrors: { box: [[0.82, 0.99, -0.78], [1.14, 1.17, -0.5]] },
+  },
+  vinylY: [0.28, 0.94],
   headlightPos: [0.66, 0.7, -2.1],
   ambientPos: [0, 0.95, -0.3],
   neonSize: [3.3, 6.8],
@@ -231,6 +254,42 @@ export const FINISHES = {
   },
 }
 
+// Alohida bo'yaladigan qismlar (qaysi mashinada borligi — car.panels)
+export const PANELS = {
+  hood: { label: 'Kapot', price: 1_500_000, carbon: 3_200_000, view: 'part_hood' },
+  roof: { label: 'Tom', price: 1_800_000, carbon: 3_800_000, view: 'part_roof' },
+  trunk: { label: 'Yukxona qopqog\'i', price: 1_300_000, carbon: 2_800_000, view: 'part_spoiler' },
+  mirrors: { label: "Ko'zgular", price: 500_000, carbon: 1_200_000, view: 'mirrors' },
+}
+export const panelsOf = (car) => Object.keys(PANELS).filter((id) => car.panels?.[id])
+export const panelLabel = (car, id) => car.panels[id].label ?? PANELS[id].label
+
+// Vinil naqshlari (chizilishi — scene/bodypaint.js)
+export const VINYLS = {
+  off: { label: "Yo'q", price: 0 },
+  center: { label: "Qo'sh chiziq", desc: "Kapotdan yukxonagacha ikkita tasma", price: 2_200_000 },
+  offset: { label: 'Yonma chiziq', desc: 'Haydovchi tomonda keng va ingichka tasma', price: 2_000_000 },
+  side: { label: 'Yon tasma', desc: 'Eshik pastida klassik sport chizig\'i', price: 1_400_000 },
+  racing: { label: 'Poyga raqami', desc: "Qo'sh chiziq va eshikda raqam (davlat raqamidan)", price: 2_900_000 },
+  checker: { label: 'Shaxmat', desc: 'Orqaga qarab to\'ladigan kataklar', price: 2_600_000 },
+  flame: { label: 'Olov', desc: 'Old qanotdan eshikka alanga', price: 2_800_000 },
+  atlas: { label: 'Xonatlas', desc: "O'zbek abr naqshi, orqa yarmida", price: 3_400_000 },
+}
+export const vinylOf = (b) => (Object.hasOwn(VINYLS, b.vinyl) ? b.vinyl : 'off')
+
+// Fara nuri rangi
+export const LAMPS = {
+  stock: { label: 'Zavod oqi', price: 0, desc: '6000 K', color: '#f4f8ff' },
+  warm: { label: 'Iliq oq', price: 600_000, desc: '4300 K', color: '#ffd9a0' },
+  yellow: { label: 'Sariq', price: 700_000, desc: '3000 K, tuman uchun', color: '#ffb400' },
+  ice: { label: 'Muz moviy', price: 800_000, desc: '8000 K', color: '#7cc4ff' },
+  blue: { label: "Ko'k", price: 900_000, desc: "Faqat ko'rgazma uchun", color: '#1f55ff' },
+  violet: { label: 'Binafsha', price: 900_000, desc: "Faqat ko'rgazma uchun", color: '#8a35ff' },
+  green: { label: 'Yashil', price: 900_000, desc: "Faqat ko'rgazma uchun", color: '#1dff6a' },
+  red: { label: 'Qizil', price: 900_000, desc: "Faqat ko'rgazma uchun", color: '#ff1830' },
+}
+export const lampOf = (b) => LAMPS[b.lamp] ?? LAMPS.stock
+
 export const RIMS = {
   stock: { label: 'Standart', price: 0, color: '#c9ccd1', metalness: 1, roughness: 0.32 },
   chrome: { label: 'Xrom', price: 2_200_000, color: '#ffffff', metalness: 1, roughness: 0.04 },
@@ -252,14 +311,23 @@ export const RIM_MODELS = {
   dish: { label: 'Chuqur lab', price: 14_500_000 },
   aero: { label: 'Aero', price: 9_000_000 },
   offroad: { label: 'Off-road', price: 10_000_000 },
+  ysplit: { label: 'Y-kegay', price: 12_500_000 },
+  vee: { label: 'V-kegay', price: 11_000_000 },
+  blade: { label: 'Kama', price: 12_000_000 },
+  deepmesh: { label: "Chuqur to'r", price: 16_000_000 },
+  classic: { label: 'Klassik', price: 13_500_000 },
 }
 export const RIM_SIZES = [17, 18, 19, 20, 21, 22]
-export const STOCK_INCH = 19
-export const STOCK_TIRE = 72 // sm
+const STOCK_WHEEL = { inch: 19, tire: 72 } // wheelKit'i yo'q mashina uchun
 
 // Shu mashinadagi disk modeli, disk (dyuym) va balon (sm) o'lchami. wheelKit yo'q bo'lsa — zavod holati
-export const wheelsOf = (b, car) =>
-  car.wheelKit ? { model: partOf(b, car, 'rim') ? 'stock' : b.rimModel, inch: b.rimSize, tire: b.tireD } : { model: 'stock', inch: STOCK_INCH, tire: STOCK_TIRE }
+// (boshqa mashinada tanlangan o'lcham shu mashina chegarasiga keltiriladi)
+export function wheelsOf(b, car) {
+  const k = car.wheelKit
+  if (!k) return { model: 'stock', ...STOCK_WHEEL, stock: STOCK_WHEEL }
+  const fit = (v, stock, [lo, hi]) => (v ? Math.min(hi, Math.max(lo, v)) : stock)
+  return { model: partOf(b, car, 'rim') ? 'stock' : b.rimModel, inch: fit(b.rimSize, k.stock.inch, k.inch), tire: fit(b.tireD, k.stock.tire, k.tire), stock: k.stock }
+}
 
 // Masalan, 235/50 R19: profil balon diametri va disk o'lchamidan chiqadi
 export function tireLabel(b, car) {
@@ -390,6 +458,15 @@ export const AMBIENT_COLORS = [
   { name: 'Oq', hex: '#ffffff' },
 ]
 
+// Yukxona audiosi (scene/TrunkAudio.jsx)
+export const AUDIO = {
+  off: { label: "Yo'q", price: 0 },
+  sub: { label: 'Sabvufer', desc: '1 × 12 dyuym, bitta kuchaytirgich', price: 4_800_000 },
+  duo: { label: "Qo'sh bas", desc: '2 × 12 dyuym, polda kuchaytirgich', price: 9_500_000 },
+  show: { label: 'Shou', desc: "2 × 15 dyuym, 2 kuchaytirgich, yon kolonkalar, neon", price: 18_500_000 },
+}
+export const audioOf = (b, car) => (car.audio && Object.hasOwn(AUDIO, b.audio) ? b.audio : 'off')
+
 // ── Davlat raqami (O'zbekiston, 2008 yildan: 520×110 mm) ────
 // Chapda hudud kodi, o'ngda bayroq va "UZ". Faqat lotin harflari.
 export const PLATE_REGIONS = [
@@ -418,27 +495,18 @@ export const PLATE_TYPES = {
 // "Chiroyli" raqamlar — tez tanlash uchun
 export const PLATE_NUMBERS = ['777', '001', '007', '100', '999']
 
-export const ENGINES = [
-  { label: 'Standart', desc: 'Zavod sozlamasi', accel: 0, top: 0, price: 0 },
-  { label: 'Stage 1', desc: 'Chip-tyuning', accel: 6, top: 4, price: 4_000_000 },
-  { label: 'Stage 2', desc: "Chip + sport chiqindi + havo filtri", accel: 13, top: 9, price: 15_000_000 },
-  { label: 'Stage 3', desc: 'Turbo komplekt', accel: 24, top: 15, price: 38_000_000 },
-]
-
-export const TIRES = {
-  stock: { label: 'Standart', desc: 'Har kunlik', handling: 0, accel: 0, top: 0, price: 0 },
-  sport: { label: 'Sport', desc: 'Yaxshi ilashish', handling: 8, accel: 2, top: 0, price: 6_500_000 },
-  slick: { label: 'Semi-slik', desc: 'Trek uchun', handling: 15, accel: 4, top: -3, price: 11_000_000 },
-}
-
 export const DEFAULT_BUILD = {
   paint: 'stock', // 'stock' — mashinaning zavod rangi
   finish: 'gloss',
+  panels: Object.fromEntries(Object.keys(PANELS).map((p) => [p, 'stock'])), // rang, 'carbon' yoki 'stock' (kuzov rangida)
+  vinyl: 'off', // VINYLS kaliti
+  vinylColor: '#eef0f2',
+  lamp: 'stock', // LAMPS kaliti
   rim: 'stock',
   rimColor: '#ff2d55',
   rimModel: 'stock', // RIM_MODELS kaliti
-  rimSize: STOCK_INCH, // dyuym
-  tireD: STOCK_TIRE, // balon tashqi diametri, sm
+  rimSize: 0, // dyuym; 0 — shu mashinaning zavod o'lchami
+  tireD: 0, // balon tashqi diametri, sm; 0 — zavodniki
   bumper: 'stock', // FRONT_KITS kaliti
   kitTrim: 'carbon', // KIT_TRIMS kaliti
   parts: Object.fromEntries(Object.keys(SLOTS).map((s) => [s, 'stock'])), // yuklangan detallar: slot → id
@@ -449,11 +517,11 @@ export const DEFAULT_BUILD = {
   offset: 0, // sm
   neon: false,
   neonColor: '#b14dff',
-  engine: 0,
-  tires: 'stock',
   salon: Object.fromEntries(Object.keys(SALON_ZONES).map((z) => [z, 'stock'])), // har bir zona rangi
   salonMat: Object.fromEntries(Object.keys(MAT_STOCK).map((z) => [z, 'stock'])), // SALON_MATS kaliti
   steer: { ...DEFAULT_STEER }, // rul qismlari (steering.js)
+  audio: 'off', // AUDIO kaliti
+  audioColor: '#1f6bff',
   ambient: false,
   ambientColor: '#7c4dff',
   plate: true, // davlat raqami o'rnatilgan
@@ -462,20 +530,6 @@ export const DEFAULT_BUILD = {
   plateText: 'A123BC', // bo'sh joysiz; ko'rsatishda PLATE_TYPES pattern'i bo'yicha bo'linadi
 }
 
-export const CATEGORIES = [
-  { id: 'paint', label: "Bo'yoq", view: 'paint' },
-  { id: 'rims', label: 'Disklar', view: 'rims' },
-  { id: 'bumper', label: 'Bamper', view: 'bumper' },
-  { id: 'parts', label: 'Detallar', view: 'home' }, // faqat shu mashinaga detal bo'lsa ko'rinadi
-  { id: 'tint', label: 'Tonirovka', view: 'tint' },
-  { id: 'stance', label: 'Podveska', view: 'stance' },
-  { id: 'neon', label: 'Neon', view: 'neon' },
-  { id: 'interior', label: 'Salon', view: 'interior' },
-  { id: 'engine', label: 'Dvigatel', view: 'engine' },
-  { id: 'tires', label: 'Shinalar', view: 'tires' },
-  { id: 'plate', label: 'Nomer', view: 'plate' },
-]
-
 // Kamera burchaklari (mashina old tomoni −Z, chap tomoni −X)
 export const VIEWS = {
   intro: { pos: [-10, 3.8, -11], target: [0, 0.5, 0] },
@@ -483,16 +537,18 @@ export const VIEWS = {
   select: { pos: [4.3, 1.75, -6.7], target: [0, 0.8, 0], fov: 42 }, // "Mashina tanlash": mashina oldi o'ngga qaragan
   paint: { pos: [-5.2, 2.4, -3.4], target: [0, 0.6, 0] },
   rims: { pos: [-2.7, 0.6, -2.35], target: [-0.84, 0.36, -1.15] },
-  bumper: { pos: [-1.9, 0.62, -4.6], target: [0.42, 0.4, -2.05] }, // old bamper, pastdan 3/4 (o'ngroqda)
-  tint: { pos: [-5.2, 1.25, 0.2], target: [0, 0.8, 0] },
+  bumper: { pos: [-2.2, 0.72, -5.0], target: [-0.06, 0.5, -1.63] }, // old bamper, pastdan 3/4
+  tint: { pos: [-6.1, 1.35, 0.2], target: [0, 0.8, 0] },
   stance: { pos: [-4.4, 0.32, -2.9], target: [0, 0.42, 0] },
   neon: { pos: [-3.9, 0.55, 4.3], target: [0, 0.2, 0.2] },
-  engine: { pos: [3.9, 2.5, 4.7], target: [0, 0.6, 0.5] },
   tires: { pos: [2.7, 0.6, -2.35], target: [0.83, 0.36, -1.15] },
   interior: { pos: [0.3, 1.28, 0.95], target: [-0.22, 0.68, -0.45], close: true }, // salon ichi
+  mirrors: { pos: [-3.5, 1.5, -3.0], target: [-0.6, 0.95, -0.6] },
+  vinyl: { pos: [-5.3, 1.9, -2.6], target: [0, 0.7, 0.1] },
+  lamps: { pos: [-2.4, 1.0, -5.4], target: [0, 0.6, -1.7] },
   // detal slotlari (src/parts/slots.js)
   part_rear: { pos: [-2.4, 0.9, 5.2], target: [0.3, 0.6, 1.9] },
-  part_spoiler: { pos: [-2.6, 2.0, 4.6], target: [0.25, 1.0, 1.7] },
+  part_spoiler: { pos: [-2.7, 1.9, 5.0], target: [0.1, 0.95, 1.6] },
   part_hood: { pos: [-2.4, 2.2, -4.7], target: [0.25, 0.8, -1.4] },
   part_side: { pos: [-4.7, 0.9, -1.6], target: [0, 0.5, 0.1] },
   part_roof: { pos: [-3.6, 3.2, 3.2], target: [0, 1.2, 0] },
@@ -502,7 +558,19 @@ export const VIEWS = {
 // logo — neon "UZ TUNING HOUSE" yozuvi, marks — poldagi bo'yalgan belgilar, pulse — neon panellar sekin "nafas oladi",
 // ring: false — platforma halqasi yo'q, room — yopiq xona (devorlar, shift; kamera xona ichida qoladi)
 // hall — "Underground" zali (scene/UndergroundHall.jsx), maxDist — kamera ustunlargacha yetmasligi uchun
+// street — "Tungi ko'cha" (scene/NightStreet.jsx): fon kamera bilan buriladi, sun ham ko'chaga nisbatan (+Z — kamera tomon)
+// mall — "Tashkent City" (scene/CityMall.jsx): savdo markazi oldidagi maydon; burilishi va kamerasi `street` bilan bir xil
 export const MOODS = {
+  city: {
+    label: 'Tashkent City', bg: '#0a1024', floor: '#8b8a90', reflect: 20, accent: '#3d7dff', ring: false, fog: [35, 190],
+    mall: true, street: { maxDist: 9.4, fov: 7 },
+    sun: { color: '#eef1ff', i: 3, pos: [-3.5, 8.5, 4.5], radius: 3, shadow: 0.85 },
+  },
+  kocha: {
+    label: "Tungi ko'cha", bg: '#141a2b', floor: '#a9abb4', reflect: 4, accent: '#b9d532', ring: false, fog: [16, 95],
+    street: { maxDist: 8.8, fov: 2 },
+    sun: { color: '#eef2ff', i: 3, pos: [-3.5, 8.5, 4.5], radius: 3, shadow: 0.85 },
+  },
   underground: {
     label: 'Underground', bg: '#14181b', floor: '#b9bdbf', reflect: 1.1, accent: '#b9d532', ring: false, fog: [18, 48],
     hall: { maxDist: 8.6, fov: 0 },
@@ -559,56 +627,58 @@ export const matChanges = (b, car) => (car.salonMats ? car.zones.filter((z) => s
 export const presetPrice = (p, car) =>
   (car.zones ?? []).reduce((sum, z) => sum + (p.set[z] ? SALON_ZONES[z].price : 0) + (car.salonMats && p.mats?.[z] ? matPrice(z, p.mats[z]) : 0), 0)
 
-const clamp = (v, a = 0, b = 100) => Math.max(a, Math.min(b, v))
+// Kuzovdan boshqa rangga bo'yalgan qismlar
+export const panelChanges = (b, car) => panelsOf(car).filter((id) => b.panels[id] !== 'stock')
 
-export function computeStats(b, car) {
-  const base = car.stats
-  // katta balon — og'irroq tortish, sal balandroq tezlik; past profil — aniqroq boshqaruv
-  const { inch, tire } = wheelsOf(b, car)
-  const big = tire - STOCK_TIRE
-  const e = ENGINES[b.engine]
-  const t = TIRES[b.tires]
-  const extra = (k) => activeParts(b, car).reduce((n, p) => n + (p.stats?.[k] ?? 0), 0) // detal bergan qo'shimcha
-  const camberFx = b.camber <= 3 ? b.camber * 1.2 : 3.6 - (b.camber - 3) * 1.6 // ortiqcha camber — zarar
-  return {
-    accel: clamp(base.accel + e.accel + t.accel - big * 0.6 + extra('accel')),
-    top: clamp(base.top + e.top + t.top + (b.drop > 0 ? 1 : 0) + big * 0.4 + extra('top')),
-    handling: clamp(base.handling + t.handling + b.drop * 1.4 + camberFx + b.offset * 1.2 + (inch - STOCK_INCH) * 1.2 - big * 0.6 + extra('handling')),
-  }
-}
-
-export function styleStars(b, car) {
+// Ko'rinish reytingi: 0…10, har bir o'zgarish ozgina qo'shadi (NFSU2'dagi Visual Rating kabi)
+export function visualRating(b, car) {
   let s = 0
   if (b.paint !== 'stock') s += 1
   s += { gloss: 0, metallic: 0.5, matte: 1, pearl: 1, chameleon: 1.5 }[b.finish]
+  s += panelChanges(b, car).length * 0.3
+  if (vinylOf(b) !== 'off') s += 0.8
+  if (lampOf(b).price) s += 0.4
   if (b.rim !== 'stock') s += 0.5
   const w = wheelsOf(b, car)
   if (w.model !== 'stock') s += 0.75
-  if (w.inch >= 20) s += 0.25
+  s += Math.max(0, w.inch - w.stock.inch) * 0.12
   s += { lip: 0.5, gt: 1 }[frontKit(b, car)] ?? 0
   s += Math.min(1.5, activeParts(b, car).length * 0.5)
-  if (b.tint >= 0.3) s += 0.5
-  if (b.drop >= 3) s += 0.75
-  if (b.camber >= 3) s += 0.5
-  if (b.offset >= 2) s += 0.25
+  s += b.tint * 0.7 + b.drop * 0.2 + Math.min(b.camber, 4) * 0.12 + b.offset * 0.1
   if (b.neon) s += 1
-  s += Math.min(1.25, salonChanges(b, car).length * 0.3)
-  s += Math.min(0.75, steerItems(b, car).length * 0.2)
-  s += Math.min(0.75, matChanges(b, car).length * 0.25)
+  s += Math.min(2, salonChanges(b, car).length * 0.24)
+  s += Math.min(1, steerItems(b, car).length * 0.16)
+  s += Math.min(1, matChanges(b, car).length * 0.18)
   if (b.ambient) s += 0.5
+  s += { off: 0, sub: 0.3, duo: 0.6, show: 1 }[audioOf(b, car)]
   if (b.plate && /^(\d)\1\1$|^00\d$|^\d00$/.test(b.plateText.replace(/\D/g, ''))) s += 0.5 // 777, 001, 100...
-  return Math.min(5, Math.round(s * 2) / 2)
+  return Math.min(10, Math.round(s * 100) / 100)
 }
 
+// Buyurtma varag'i (ui/Order.jsx). telegram — do'kon foydalanuvchi nomi (@ siz); bo'sh bo'lsa mijoz kimga yuborishni o'zi tanlaydi
+export const SHOP = { name: 'UZ Tuning House', phone: '', telegram: '' }
+
+const paintName = (hex) => PAINTS.find((p) => p.hex === hex)?.name ?? 'maxsus rang'
+
+// items: [nomi, narxi, rang kodi?]
 export function computePrice(b, car) {
   const items = []
-  if (b.paint !== 'stock' || b.finish !== 'gloss') items.push(["Kuzovni to'liq bo'yash", 9_000_000])
+  if (b.paint !== 'stock' || b.finish !== 'gloss') {
+    const hex = b.paint === 'stock' ? car.defaultPaint : b.paint
+    items.push([`Kuzovni to'liq bo'yash: ${b.paint === 'stock' ? 'zavod rangi' : paintName(hex)}`, 9_000_000, hex])
+  }
   if (FINISHES[b.finish].price) items.push([`Qoplama: ${FINISHES[b.finish].label}`, FINISHES[b.finish].price])
-  if (RIMS[b.rim].price) items.push([`Disklar: ${RIMS[b.rim].label}`, RIMS[b.rim].price])
+  for (const id of panelChanges(b, car)) {
+    const v = b.panels[id]
+    items.push([`${panelLabel(car, id)}: ${v === 'carbon' ? 'karbon plyonka' : paintName(v)}`, v === 'carbon' ? PANELS[id].carbon : PANELS[id].price, v === 'carbon' ? '' : v])
+  }
+  if (vinylOf(b) !== 'off') items.push([`Vinil: ${VINYLS[b.vinyl].label}`, VINYLS[b.vinyl].price, b.vinylColor])
+  if (lampOf(b).price) items.push([`Fara nuri: ${lampOf(b).label}`, lampOf(b).price])
+  if (RIMS[b.rim].price) items.push([`Disklar: ${RIMS[b.rim].label}`, RIMS[b.rim].price, b.rim === 'custom' ? b.rimColor : ''])
   const w = wheelsOf(b, car)
   if (w.model !== 'stock') items.push([`Disk modeli: ${RIM_MODELS[w.model].label}`, RIM_MODELS[w.model].price])
-  if (w.inch !== STOCK_INCH) items.push([`Disk o'lchami R${w.inch}`, 2_000_000 + Math.max(0, w.inch - STOCK_INCH) * 1_500_000])
-  if (w.inch !== STOCK_INCH || w.tire !== STOCK_TIRE) items.push([`Balonlar ${tireLabel(b, car)}`, 5_600_000])
+  if (w.inch !== w.stock.inch) items.push([`Disk o'lchami R${w.inch}`, 2_000_000 + Math.max(0, w.inch - w.stock.inch) * 1_500_000])
+  if (w.inch !== w.stock.inch || w.tire !== w.stock.tire) items.push([`Balonlar ${tireLabel(b, car)}`, 5_600_000])
   const kit = frontKit(b, car)
   if (kit) {
     items.push([`Old bamper: ${FRONT_KITS[kit].label}`, FRONT_KITS[kit].price])
@@ -624,19 +694,19 @@ export function computePrice(b, car) {
   if (b.drop > 0) items.push([`Koilover (−${b.drop} sm)`, 4_500_000])
   if (b.camber > 0) items.push([`Camber ${b.camber}°`, 1_200_000])
   if (b.offset > 0) items.push([`Prostavkalar ${b.offset} sm`, 900_000])
-  if (b.neon) items.push(['Neon podsvetka', 1_600_000])
+  if (b.neon) items.push(['Neon podsvetka', 1_600_000, b.neonColor])
   for (const z of salonChanges(b, car)) {
     const list = SALON_ZONES[z].accent ? ACCENTS : SALON_COLORS
-    items.push([`Salon — ${SALON_ZONES[z].label}: ${list.find((c) => c.hex === b.salon[z])?.name ?? 'maxsus'}`, SALON_ZONES[z].price])
+    items.push([`Salon — ${SALON_ZONES[z].label}: ${list.find((c) => c.hex === b.salon[z])?.name ?? 'maxsus rang'}`, SALON_ZONES[z].price, b.salon[z]])
   }
   for (const z of matChanges(b, car)) {
     const id = matOf(b.salonMat, z)
     items.push([`Material — ${SALON_ZONES[z].label}: ${SALON_MATS[id].label}`, matPrice(z, id)])
   }
   items.push(...steerItems(b, car))
-  if (b.ambient) items.push(["Ambient yorug'lik", 2_500_000])
-  if (ENGINES[b.engine].price) items.push([`Dvigatel: ${ENGINES[b.engine].label}`, ENGINES[b.engine].price])
-  if (TIRES[b.tires].price) items.push([`Shinalar: ${TIRES[b.tires].label}`, TIRES[b.tires].price])
+  const audio = AUDIO[audioOf(b, car)]
+  if (audio.price) items.push([`Yukxona audiosi: ${audio.label}`, audio.price, b.audioColor])
+  if (b.ambient) items.push(["Ambient yorug'lik", 2_500_000, b.ambientColor])
   return { items, total: items.reduce((a, [, p]) => a + p, 0) }
 }
 

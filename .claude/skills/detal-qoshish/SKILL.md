@@ -67,9 +67,9 @@ Dev server kerak (`npm run dev`, port 5173). Chiqqan rasmni **Read bilan ko'ring
 - `pos`: metr. +X o'ngga, +Y tepaga, +Z orqaga. `mirror`: chap tomonning o'ngdagi nusxasi.
 - `hide`: zavod qismini yashirish. `nodes`/`mats` bo'yicha; `box` bo'lsa faqat shu quti ichidagisi. BYD old bamperi alohida
   (`bumper_f_*`). Boshqa mashinada kuzov yaxlit, `mats` + `box` ishlating; kesilgan chet detal ostida qolsin.
+- `restyle`: zavod qismini bo'yash, masalan `[{ "nodes": ["Object_78"], "mat": "black" }]` (black, smoked, chrome, plastic).
 - `plate`: bamper nomerni yopsa, nomerning yangi joyi (faqat `front` va `rear` slotlarida).
 - `materials`: `{ "Mesh": "black", "*": "paint" }`, material nomi → rol.
-- `stats`: `{ "handling": 2 }`, ixtiyoriy.
 
 Qarang: havoda turibdimi, kuzovga kirib ketganmi, teskarimi, o'ng-chap simmetrikmi, eshik va g'ildirakka tegadimi.
 Diskda: yuzasi tashqariga qaraganmi (teskari bo'lsa `rot` Y ga 180), R17/R22 da ham ko'ring (`--set '{"rimSize":22}'`).

@@ -1,0 +1,21 @@
+{
+  "slot": "rear",
+  "label": "Race diffuzor",
+  "desc": "Katta diffuzor, 4 ta glushitel uchi, tuman chirog'i",
+  "price": 14900000,
+  "materials": {
+    "trim": "trim",
+    "black": "black",
+    "chrome": "chrome",
+    "tail": "tail"
+  },
+  "source": {
+    "author": "UZ Tuning House (o'zimiz yasadik, tools/blender/make_malibu_aero.py)",
+    "license": "loyihaniki"
+  },
+  "cars": {
+    "malibu": {
+      "fit": {}
+    }
+  }
+}

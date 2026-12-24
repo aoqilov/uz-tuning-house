@@ -1,6 +1,6 @@
 # UZ Tuning House — 3D konfigurator (demo)
 
-React Three Fiber asosidagi mashina tuning demo: bo'yoq (yaltiroq, metallik, mat, perlamutr, xameleon), disklar, old bamper to'plamlari, tonirovka, podveska (pasaytirish, camber, kenglik), neon, dvigatel/shina statlari, so'mdagi smeta, foto rejim, "Mashina tanlash" ekrani, besh xil muhit (Underground zali, neon garaj, uy garaji, studiya, shom) va havola orqali ulashish.
+React Three Fiber asosidagi mashina tuning demo: bo'yoq (yaltiroq, metallik, mat, perlamutr, xameleon), disklar, old bamper to'plamlari, tonirovka, podveska (pasaytirish, camber, kenglik), neon, salon, rul, so'mdagi smeta, o'yindagidek tuning menyusi (ovoz va musiqa bilan), foto rejim, "Mashina tanlash" ekrani, olti xil muhit (tungi ko'cha, Underground zali, neon garaj, uy garaji, studiya, shom) va havola orqali ulashish.
 
 ## Ishga tushirish
 
@@ -15,7 +15,7 @@ npm run build    # production build → dist/
 ```
 public/models/      GLB mashina modellari (+ soya teksturasi)
 public/draco/       Draco dekoder (siqilgan GLB uchun, internet kerak emas)
-src/data.js         Mashinalar, ranglar, narxlar, statlar, kamera burchaklari
+src/data.js         Mashinalar, ranglar, narxlar, kamera burchaklari
 src/store.js        Holat (zustand) + URL orqali ulashish
 src/scene/Car.jsx   Modelni yuklash, materiallar, podveska, neon, faralar
 src/scene/CabinDetail.jsx, cabin.js  BYD salonining tiniq detallari (ekran, deflektor, selektor, eshiklar)
@@ -26,6 +26,7 @@ src/scene/UndergroundHall.jsx  "Underground" zali — podium, ustunlar, katakli 
 src/ui/CarSelect.jsx  "Mashina tanlash" ekrani
 src/scene/Scene.jsx   Canvas, kamera animatsiyasi, Bloom/ToneMapping
 src/ui/Hud.jsx      Interfeys (menyu, panellar, statlar, smeta)
+src/ui/Order.jsx    Buyurtma varag'i (PDF, Telegram, nusxalash); do'kon telefoni va Telegrami — data.js → SHOP
 tools/split-bumper.mjs  Old bamperni kuzovdan ajratish (gltf-transform, Blender'siz)
 tools/blender/      Blender skriptlari (salonni zonalarga ajratish, bamper to'plamlari)
 ```
@@ -46,7 +47,7 @@ BYD Song Plus shu yo'l bilan qo'shilgan:
    ```
    Material va node nomlarini bilish uchun modelni https://gltf.report da ochib ko'ring.
 
-Havola bilan to'g'ridan-to'g'ri ochish: `?mashina=ferrari&bolim=interior`, aniq kamera burchagi bilan: `?bolim=interior&kamera=salon_doors`.
+Havola bilan to'g'ridan-to'g'ri ochish: `?mashina=ferrari&bolim=interior/seats` (yo'l — `src/menu.js` dagi id'lar), aniq kamera burchagi bilan: `?bolim=interior&kamera=salon_doors`.
 
 ## Salon zonalari (Blender)
 
@@ -176,12 +177,13 @@ Yangi to'plam: skriptga `kit_<nom>` guruhini qo'shing → `kits.front` ga yozing
 Hozirgi ikkala to'plam zavod bamperi ustiga qo'yiladi. Bamperni butunlay almashtiradigan to'plam (masalan, dizayner
 qo'lda yasagani) uchun `bumper_f_*` qismlarini yashirish qo'shilishi kerak — bu hali yo'q.
 
-## Disk modellari va balon o'lchami (BYD)
+## Disk modellari va balon o'lchami (hamma mashina)
 
 `src/scene/wheels.js` — disklar kodda yasaladi (GLB kerak emas), rangi "Disk rangi" bo'limidan olinadi.
 - Yangi model: `DESIGNS` ga shakl (`spoke`, `lathe` yordamida), `src/data.js` → `RIM_MODELS` ga nom va narx. Tugmadagi rasm o'zi chiziladi.
-- O'lcham: disk R17–R22, balon diametri 67–78 sm (`wheelKit`). Balon kattalashsa, kuzov radius farqicha ko'tariladi.
-- Chegaralar BYD g'ildirak arkasiga o'lchangan; boshqa mashinaga qo'shishda arkani qayta o'lchang.
+- O'lcham chegaralari har mashinada o'ziniki: `src/data.js` → `wheelKit`. Balon kattalashsa, kuzov radius farqicha ko'tariladi.
+- `rimSize` va `tireD` da 0 — shu mashinaning zavod o'lchami.
+- Yangi mashinada arkani o'lchab, `wheelKit` ga chegaralar va mesh nomlarini yozing.
 
 ## Qo'shimcha detallar (tayyor 3D modellardan)
 
@@ -199,6 +201,43 @@ npm run car:add -- fayl.glb --id cobalt --uzunlik 4.479 # yangi mashina
 
 To'liq tartib: `.claude/skills/detal-qoshish/SKILL.md` va `.claude/skills/mashina-qoshish/SKILL.md`.
 
+## BYD aero to'plami (Street / Race)
+
+Old splitter, yon ostona, orqa diffuzor. O'zimizning dizayn (g'oya bozordagi Seal U obveslaridan), kodda yasaladi:
+`npm run aero:byd` → `tools/blender/make_byd_aero.py` kuzov yuzasini nurlar bilan o'lchab yasaydi, natija `public/parts/byd-*.glb`.
+Shaklni o'zgartirish: skriptdagi `front`, `side`, `rear` funksiyalari. Nomi, narxi, qorayadigan zavod qismlari: `src/parts/list/byd-*.json`.
+
+Malibu uchun xuddi shunday to'plam: `npm run aero:malibu` → `tools/blender/make_malibu_aero.py`. Umumiy funksiyalar — `aero_common.py`.
+
+## Alohida bo'yash, vinil, fara rangi
+
+- `src/scene/bodypaint.js` — kapot, tom, ko'zgu, yukxona qopqog'ini alohida rang yoki karbon qiladi va vinil chizadi (tekstura fayli yo'q, hammasi shaderda).
+- `src/data.js`: `PANELS`, `VINYLS`, `LAMPS` — nomlar va narxlar; mashinaning `panels` va `vinylY` maydonlari — qismlar joyi.
+
+## Rul shakllari va yukxona audiosi (BYD)
+
+- Rul: zavod, dumaloq, sport, yoke. `npm run steering:shapes` → `public/models/byd-steering-*.glb`; ro'yxat — `src/steering.js` → `STEER_SHAPES`.
+- Audio: `src/scene/TrunkAudio.jsx`, uchta to'plam (`AUDIO`). Bo'limga kirilganda yukxona o'zi ochiladi (`src/scene/hinges.js` → `buildTail`), musiqa chalinsa karnaylar tebranadi.
+
+## Usta paketi (detalni haqiqatda yasash uchun)
+
+`npm run usta -- byd-old-street` (dev server ishlab tursin) → `usta/<detal>/`: `chizma.pdf` (A3, 5 varaq), `andoza-a4.pdf` va `andoza-katta.pdf` (1:1), `stl/` (mm).
+O'lchamlar 3D modeldan olinadi, zavod o'lchami emas: usta 5-varaqdagi tekshiruvni haqiqiy mashinada to'ldirib tasdiqlaydi. Hozircha faqat splitterda sinalgan.
+
+## Orqa qanotlar
+
+Har mashinaga uchtadan: lip, ducktail (BYD'da ikki qavatli tom qanoti), GT qanot. `npm run wings` → `tools/wings.mjs` kuzovni o'lchaydi,
+`tools/blender/make_wings.py` yasaydi (`public/parts/*-qanot-*.glb`). Yangi mashina: skriptdagi `CARS` ga qator va `src/parts/list/` ga JSON.
+
+## Tuning menyusi va ovoz
+
+- `src/menu.js` — menyu daraxti: Kuzov, Bo'yoq, Maxsus, Salon (ichida Rul). Yangi detal o'z bandiga o'zi tushadi.
+- `src/ui/Tune.jsx` — ko'rinishi, `src/ui/icons.jsx` — ikonkalar (o'zimiz chizgan).
+- Klaviatura: ← → band, ↑ ↓ variant, Enter — kirish / o'rnatish, Esc — orqaga.
+- Variant avval kiydirib ko'riladi (`preview`), "O'rnatish" bosilganda saqlanadi (`install`). O'rnatmay chiqilsa — so'raladi. Havolaga faqat o'rnatilgani yoziladi.
+- `src/sound.js` — tovushlar va fon musiqasi kodda yasaladi. O'z trekingiz: `src/music/` ga `.mp3` tashlang (faqat huquqi bor musiqa).
+  `video-music/` dagi qo'shiqlar esa faqat dev serverda chalinadi: git'ga va build'ga kirmaydi.
+
 ## Mashina tanlash ekrani
 
 Sayt shu ekrandan ochiladi (`?bolim=` yoki `?kamera=` berilsa — to'g'ridan-to'g'ri sozlash). Klaviatura: ← → mashina,
@@ -206,13 +245,32 @@ Sayt shu ekrandan ochiladi (`?bolim=` yoki `?kamera=` berilsa — to'g'ridan-to'
 Yangi mashinaga `src/data.js` → `CARS` da `brand`, `model` va `shape` (`suv | sedan | sport | hatch | van`) yozing;
 turkumlar (`CAR_FILTERS`) markalardan o'zi yig'iladi.
 
+## Drag poyga (1000 m)
+
+Tuning yoki "Mashina tanlash" ekranidagi **Drag poyga** tugmasi, yoki havola: `?poyga&mashina=ferrari`.
+Boshqaruv: `↑`/`W` — gaz, bo'sh joy/`→` — uzatma, `Shift`/`N` — nitro, `C` — kamera, `Esc` — chiqish.
+
+| Fayl (`src/race/`) | Vazifasi |
+|---|---|
+| `specs.js` | mashinalarning kuchi, vazni, uzatmalari va raqib darajalari. Yozilmagan mashina umumiy qiymat bilan chiqadi |
+| `sim.js` | fizika: React va three'siz, qadam doim 1/120 s, tasodif yo'q (bir xil kirish → bir xil natija) |
+| `race.js` | bosqichlar, tugmalar, rekordlar (localStorage), raqibning tasodifiy tuningi |
+| `bake.js` | poyga uchun mashinani material bo'yicha bir nechta mesh'ga yig'adi (kadr tezligi uchun shart) |
+| `Track.jsx`, `RaceScene.jsx`, `RaceHud.jsx`, `engine.js` | yo'lak, sahna va kamera, interfeys, dvigatel ovozi |
+
+Tuning hozircha tezlikka ta'sir qilmaydi. BYD'da haqiqatda pog'onali quti yo'q, o'yin uchun 6 pog'ona berilgan.
+
+**Onlayn uchun tayyor joy:** raqib faqat `live.rivalInput(racer, t)` orqali boshqariladi (hozir — kompyuter rejasi). O'rniga
+tarmoqdan kelgan `{ gas, shift, nos }` berilsa, qolgan kod o'zgarmaydi; natijani server ham `sim.js` bilan qayta hisoblab tekshira oladi.
+
 ## Muhitlar
 
-"Muhit" tugmasi aylantiradi; havola orqali: `?muhit=underground|garaj|uy|studiya|shom`. Sozlamalar — `src/data.js` → `MOODS`.
+"Muhit" tugmasi aylantiradi; havola orqali: `?muhit=kocha|underground|garaj|uy|studiya|shom`. Sozlamalar — `src/data.js` → `MOODS`.
 
 | Muhit | Nimasi bor |
 |---|---|
-| Underground (asosiy) | dumaloq podium, katakli pol, yoritilgan ustunlar, qovurg'ali temir shift, shinalar, plakatlar |
+| Tungi ko'cha (asosiy) | `src/scene/NightStreet.jsx`: qizil g'ishtli ustaxona, neon, garaj, bug', shahar manzarasi, sariq-qora podium. Fon kamera bilan buriladi — mashina podiumda aylangandek ko'rinadi; salon ichida ko'cha qotib turadi |
+| Underground | dumaloq podium, katakli pol, yoritilgan ustunlar, qovurg'ali temir shift, shinalar, plakatlar |
 | Garaj | shiftda olti burchakli chiroq to'ri (kuzovda ham aks etadi), neon "UZ TUNING HOUSE" logo, platforma atrofida qiya chiziqli chegara, kirish yo'lagi va "UZ-01", sekin "nafas oluvchi" neon panellar |
 | Uy garaji | beton pol (moy dog'lari, g'ildirak izlari, kesiklar), bo'yalgan blok devor, rolstavni darvoza, lyuminestsent chiroqlar (bittasi ba'zan lip-lip qiladi), ish stoli + asboblar taxtasi, asboblar shkafi, javon, qishki shinalar, deraza va uyga eshik |
 | Studiya | oq, tekis yorug'lik |

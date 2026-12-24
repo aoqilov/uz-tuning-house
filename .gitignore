@@ -5,3 +5,11 @@ dist
 # foydalanuvchi tashlaydigan fayllar (ishlab bo'lingach models/ ga ko'chadi)
 /kiruvchi/*
 !/kiruvchi/README.md
+
+# usta paketlari (npm run usta — qayta chiqariladi)
+/usta/
+
+# namuna videolar (katta, mualliflik huquqi bor)
+/vide-dsiplay/
+/video-music/
+__pycache__/

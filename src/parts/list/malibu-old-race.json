@@ -1,0 +1,29 @@
+{
+  "slot": "front",
+  "label": "Race splitter",
+  "desc": "Katta splitter, mo'ylov qanotchalar, LED, qoraytirilgan xrom",
+  "price": 13200000,
+  "materials": {
+    "trim": "trim",
+    "black": "black",
+    "drl": "drl"
+  },
+  "source": {
+    "author": "UZ Tuning House (o'zimiz yasadik, tools/blender/make_malibu_aero.py)",
+    "license": "loyihaniki"
+  },
+  "cars": {
+    "malibu": {
+      "fit": {},
+      "restyle": [
+        {
+          "nodes": [
+            "Ext_Malibu_LS_chrome001",
+            "Ext_Malibu_LS_chrome__linepattern001"
+          ],
+          "mat": "smoked"
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "slot": "rear",
+  "label": "Street diffuzor",
+  "desc": "Yupqa lab va to'rtta qanotcha",
+  "price": 6200000,
+  "materials": {
+    "trim": "trim",
+    "black": "black"
+  },
+  "source": {
+    "author": "UZ Tuning House (o'zimiz yasadik, tools/blender/make_malibu_aero.py)",
+    "license": "loyihaniki"
+  },
+  "cars": {
+    "malibu": {
+      "fit": {}
+    }
+  }
+}

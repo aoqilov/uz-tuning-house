@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
-import { useStore } from '../store'
+import { useCarStore } from '../store'
 import { PLATE_FONT_LOAD, PLATE_MM, PLATE_PX, drawPlate, plateOf } from '../plate'
 
 const [W, H] = PLATE_MM.map((v) => v / 1000) // metr
@@ -71,6 +71,7 @@ function Plate({ spec, face, geo, mats }) {
 
 // Old va orqa nomer. Tekstura bitta (canvas), raqam o'zgarsa qayta chiziladi.
 export function LicensePlates({ cfg }) {
+  const useStore = useCarStore()
   const on = useStore((s) => s.build.plate)
   const plateType = useStore((s) => s.build.plateType)
   const plateRegion = useStore((s) => s.build.plateRegion)
@@ -135,8 +136,8 @@ export function LicensePlates({ cfg }) {
   if (!cfg) return null
   return (
     <group visible={on}>
-      <Plate spec={cfg.front} face={mats.front} geo={geo} mats={mats} />
-      <Plate spec={cfg.rear} face={mats.rear} geo={geo} mats={mats} />
+      {cfg.front && <Plate spec={cfg.front} face={mats.front} geo={geo} mats={mats} />}
+      {cfg.rear && <Plate spec={cfg.rear} face={mats.rear} geo={geo} mats={mats} />}
     </group>
   )
 }

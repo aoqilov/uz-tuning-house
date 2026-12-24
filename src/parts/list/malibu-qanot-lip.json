@@ -1,0 +1,18 @@
+{
+  "slot": "spoiler",
+  "label": "Lip qanot",
+  "desc": "Bagaj chetidagi yupqa lab",
+  "price": 2800000,
+  "materials": {
+    "trim": "trim"
+  },
+  "source": {
+    "author": "UZ Tuning House (o'zimiz yasadik, tools/blender/make_wings.py)",
+    "license": "loyihaniki"
+  },
+  "cars": {
+    "malibu": {
+      "fit": {}
+    }
+  }
+}
