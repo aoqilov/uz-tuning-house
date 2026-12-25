@@ -15,6 +15,7 @@ import { hasOwnGears, kindOf, partsOf } from './race/specs'
 //   { mats:  ['CarPaint'] }               — material nomi (Sketchfab modellarida qulay)
 // normalize: model masshtabi/yo'nalishi noto'g'ri bo'lsa — uzunlik (m) bo'yicha to'g'rilanadi,
 //            flip: true — modelning oldi +Z ga qaragan bo'lsa 180° buriladi.
+// noCabin: modelda salon yo'q (oynalari qora) — salon va tonirovka bo'limlari ko'rsatilmaydi, narxga ham qo'shilmaydi.
 // wheels.split: 4 g'ildirak bitta mesh'da bo'lsa — yuklashda chorak bo'yicha ajratiladi.
 
 const BYD_SONG_PLUS = {
@@ -297,6 +298,172 @@ const LEAPMOTOR_C10 = {
   },
 }
 
+// Material nomlarini tools/k5.mjs beradi
+const KIA_K5 = {
+  id: 'kia-k5',
+  name: 'Kia K5',
+  brand: 'Kia', model: 'K5', shape: 'sedan',
+  tag: '2.5 GT LINE · 194 O.K.',
+  url: '/models/kia-k5.glb',
+  credit: '3D model: “Kia optima k5” — dannzjs (Sketchfab), CC BY 4.0. O\'zgartirilgan: yengillashtirilgan, materiallari ajratilgan, ruli chapga o\'tkazilgan.',
+  normalize: { length: 4.905, flip: true },
+  defaultPaint: '#8a1219',
+  parts: {
+    body: { mats: ['CarPaint'] },
+    glass: { mats: ['Window'] },
+    rims: { mats: ['Rim'] },
+    headlights: { mats: ['HeadLED'] },
+    taillights: { mats: ['TailLED'] },
+    interior: { mats: ['Seat', 'Dash', 'Cabin', 'DoorPanel', 'Steering', 'Screen'] },
+    zones: { seats: { mats: ['Seat'] }, dash: { mats: ['Dash'] }, steering: { mats: ['Steering'] }, doors: { mats: ['DoorPanel'] } },
+  },
+  salonTint: true,
+  zones: ['seats', 'dash', 'steering', 'doors'],
+  zoneStock: { seats: '#3a3a3d', dash: '#3d3f43', steering: '#1f2022', doors: '#3a3b3e' },
+  wheels: { split: ['Tire', 'Rim', 'BrakeDisk'], hub: 'Tire' },
+  // arka radiusi 0.395 m: 72 sm balon 5 sm pasaytirilganda ham sig'adi
+  wheelKit: { width: 235, stock: { inch: 18, tire: 67 }, inch: [17, 21], tire: [64, 72], fit: 0.97, mesh: { tire: ['Tire'], brake: ['BrakeDisk'], badge: [] } },
+  panels: {
+    hood: { box: [[-0.9, 0.66, -2.5], [0.9, 1.08, -0.96]] },
+    trunk: { box: [[-0.82, 0.67, 1.98], [0.82, 1.16, 2.46]] },
+    mirrors: { box: [[0.8, 0.98, -0.74], [1.12, 1.16, -0.46]] },
+  }, // tomi zavodda qora shisha, shuning uchun bo'yalmaydi
+  vinylY: [0.3, 0.95],
+  headlightPos: [0.7, 0.7, -2.15],
+  ambientPos: [0, 0.95, -0.3],
+  neonSize: [3.4, 6.7],
+  plates: { front: { y: 0.365, z: -2.456 }, rear: { y: 0.555, z: 2.437, tilt: 20 } },
+  views: {
+    rims: { pos: [-3.0, 0.65, -2.9], target: [-0.85, 0.33, -1.47] },
+    tires: { pos: [3.0, 0.65, -2.9], target: [0.85, 0.33, -1.47] },
+    interior: { pos: [0.14, 1.2, 0.25], target: [-0.1, 0.92, -0.6], close: true, fov: 66 },
+    salon_seats: { pos: [0.08, 1.2, -0.45], target: [0.02, 0.75, 0.6], close: true, fov: 78 },
+    salon_steering: { pos: [-0.36, 1.18, 0.02], target: [-0.46, 0.85, -0.7], close: true, fov: 58 },
+    salon_doors: { pos: [0.3, 1.12, 0.05], target: [-0.78, 0.76, -0.35], close: true, fov: 64 },
+  },
+}
+
+// Material nomlarini tools/skyline.mjs beradi. Modelda salon yo'q: oynasi zavoddan qora (noCabin)
+const SKYLINE = {
+  id: 'skyline-r34',
+  name: 'Nissan Skyline GT-R (R34)',
+  brand: 'Nissan', model: 'Skyline GT-R R34', shape: 'sport',
+  tag: '2.6 BITURBO · 280 O.K.',
+  url: '/models/skyline-r34.glb',
+  credit: '3D model: “Nissan Skyline R34 GT-R” — Lexyc16 (Sketchfab), CC BY 4.0. O\'zgartirilgan: materiallari ajratilgan, tormozlari qo\'shilgan.',
+  normalize: { length: 4.6, flip: true },
+  defaultPaint: '#1446b8',
+  noCabin: true, // salon va tonirovka bo'limlari chiqmaydi
+  parts: {
+    body: { mats: ['CarPaint', 'RoofPaint', 'WingPaint'] },
+    rims: { mats: ['Rim'] },
+    headlights: { mats: ['HeadLED'] },
+    taillights: { mats: ['TailLamp', 'TailStop'] },
+  },
+  wheels: { split: ['Tire', 'Rim', 'RimBarrel', 'WheelBack', 'BrakeDisk', 'Caliper'], hub: 'Tire' },
+  // arka radiusi 0.341 m: kattaroq balon qanotga tegadi
+  wheelKit: { width: 245, stock: { inch: 18, tire: 65 }, inch: [16, 20], tire: [62, 67], fit: 0.97, mesh: { tire: ['Tire'], brake: ['BrakeDisk', 'Caliper', 'WheelBack'], badge: [] } },
+  panels: {
+    hood: { outline: [[0, -2.195], [0.135, -2.19], [0.308, -2.176], [0.345, -2.171], [0.368, -2.158], [0.66, -1.948], [0.665, -1.87], [0.672, -1.77], [0.683, -1.637], [0.691, -1.504], [0.7, -1.361], [0.709, -1.215], [0.714, -1.083], [0.716, -0.973], [0.712, -0.885], [0.708, -0.842], [0, -0.842]] },
+    roof: { box: [[-0.55, 1.15, -0.8], [0.55, 1.45, 1.25]] },
+    trunk: { box: [[-0.7, 0.68, 1.42], [0.7, 1.05, 2.26]] },
+    mirrors: { box: [[0.64, 0.87, -0.7], [0.98, 1.07, -0.32]] },
+  },
+  vinylY: [0.27, 0.86],
+  headlightPos: [0.55, 0.65, -2.05],
+  ambientPos: [0, 0.9, -0.3],
+  neonSize: [3.2, 6.3],
+  plates: { front: { y: 0.5, z: -2.312 }, rear: { y: 0.435, z: 2.306 } },
+  views: {
+    rims: { pos: [-2.75, 0.62, -2.7], target: [-0.78, 0.32, -1.38] },
+    tires: { pos: [2.75, 0.62, -2.7], target: [0.78, 0.32, -1.38] },
+  },
+}
+
+// Material nomlarini tools/supra.mjs beradi
+const SUPRA = {
+  id: 'supra-a80',
+  name: 'Toyota Supra (A80)',
+  brand: 'Toyota', model: 'Supra A80', shape: 'sport',
+  tag: '3.0 BITURBO · 320 O.K.',
+  url: '/models/supra-a80.glb',
+  credit: '3D model: “Toyota Supra MK4” — Pooya_dh (Sketchfab), CC BY-NC 4.0. Notijorat demo. O\'zgartirilgan: materiallari ajratilgan.',
+  normalize: { length: 4.515, flip: true },
+  defaultPaint: '#eef0ec',
+  parts: {
+    body: { mats: ['CarPaint', 'HoodPaint', 'HatchPaint', 'MirrorPaint'] },
+    glass: { mats: ['Window'] },
+    rims: { mats: ['Rim'] },
+    headlights: { mats: ['HeadLED'] },
+    taillights: { mats: ['TailLED'] },
+    interior: { mats: ['Seat', 'SeatInsert', 'RearSeat', 'Stitch', 'Dash', 'DashTop', 'DoorPanel', 'DoorInsert', 'Steering', 'SteeringHub', 'Cabin', 'Carpet', 'TrunkInner'] },
+    // o'rindiq yonlari qora, o'rtasi sarg'ish charm
+    zones: { seats: { mats: ['Seat', 'RearSeat'] }, inserts: { mats: ['SeatInsert'] }, dash: { mats: ['Dash', 'DashTop'] }, steering: { mats: ['Steering'] }, doors: { mats: ['DoorPanel'] } },
+  },
+  salonTint: true,
+  zones: ['seats', 'inserts', 'dash', 'steering', 'doors'],
+  zoneStock: { seats: '#262626', inserts: '#a0561f', dash: '#262626', steering: '#262626', doors: '#262626' },
+  wheels: { split: ['Tire', 'Rim', 'BrakeDisk', 'Caliper'], hub: 'Tire' },
+  wheelKit: { width: 235, stock: { inch: 17, tire: 62 }, inch: [16, 19], tire: [60, 63], fit: 0.97, mesh: { tire: ['Tire'], brake: ['BrakeDisk', 'Caliper'], badge: [] } },
+  panels: {
+    hood: { box: [[-0.8, 0.55, -2.12], [0.8, 0.9, -0.62]] },
+    trunk: { box: [[-0.7, 0.75, 0.76], [0.7, 1.24, 2.18]] }, // orqa oynali eshik, zavod qanoti bilan
+    mirrors: { box: [[0.8, 0.8, -0.55], [1.02, 1.0, -0.12]] },
+  }, // tomi orqa qanotlar bilan yaxlit, alohida bo'yalmaydi
+  vinylY: [0.27, 0.8],
+  headlightPos: [0.55, 0.57, -2.0],
+  ambientPos: [0, 0.8, -0.2],
+  neonSize: [3.2, 6.2],
+  plates: { front: { y: 0.45, z: -2.26 }, rear: { y: 0.55, z: 2.26 } },
+  views: {
+    rims: { pos: [-2.75, 0.6, -2.65], target: [-0.78, 0.31, -1.32] },
+    tires: { pos: [2.75, 0.6, -2.65], target: [0.78, 0.31, -1.32] },
+    interior: { pos: [0.12, 1.06, 0.3], target: [-0.1, 0.82, -0.5], close: true, fov: 66 },
+    salon_seats: { pos: [0.08, 1.06, -0.36], target: [0.02, 0.62, 0.5], close: true, fov: 78 },
+    salon_inserts: { pos: [0.08, 1.06, -0.36], target: [0.02, 0.62, 0.5], close: true, fov: 78 },
+    salon_steering: { pos: [-0.3, 1.04, 0.14], target: [-0.36, 0.76, -0.5], close: true, fov: 58 },
+    salon_doors: { pos: [0.28, 1.0, 0.1], target: [-0.72, 0.64, -0.1], close: true, fov: 64 },
+  },
+}
+
+// Material nomlarini tools/rx7.mjs beradi. Modelda salon yo'q: oynasi zavoddan qora (noCabin)
+const RX7 = {
+  id: 'rx7-fd',
+  name: 'Mazda RX-7 (FD)',
+  brand: 'Mazda', model: 'RX-7 FD', shape: 'sport',
+  tag: '1.3 ROTOR BITURBO · 280 O.K.',
+  url: '/models/rx7-fd.glb',
+  credit: '3D model: “Mazda RX-7 FD” — Lexyc16 (Sketchfab), CC BY 4.0. O\'zgartirilgan: materiallari ajratilgan, tormozlari qo\'shilgan.',
+  normalize: { length: 4.285, flip: true },
+  defaultPaint: '#f0ae00',
+  noCabin: true,
+  parts: {
+    body: { mats: ['CarPaint', 'HoodPaint', 'TrunkPaint', 'WingPaint', 'PopupPaint'] },
+    rims: { mats: ['Rim'] },
+    headlights: { mats: ['HeadLED'] },
+    taillights: { mats: ['TailLamp', 'TailStop'] },
+  },
+  // yashirin faralar: chiroq yonganda ko'tariladi (scene/popup.js)
+  popup: { mats: ['PopupPaint', 'PopupBox', 'PopupGlass', 'HeadLED'], pivot: [0.715, -1.6], angle: 0.66 },
+  wheels: { split: ['Tire', 'Rim', 'RimBarrel', 'LugHole', 'BrakeDisk', 'Caliper'], hub: 'Tire' },
+  // modeldagi disk zavodnikidan (17 dyuym) katta — o'lchami 19 dyuymga to'g'ri keladi; arka radiusi 0.351 m
+  wheelKit: { width: 255, stock: { inch: 19, tire: 65 }, inch: [17, 20], tire: [62, 67], fit: 1, mesh: { tire: ['Tire'], brake: ['BrakeDisk', 'Caliper'], badge: [] } },
+  panels: {
+    hood: { box: [[-0.72, 0.5, -2.05], [0.72, 1.05, -0.4]] },
+    trunk: { box: [[-0.72, 0.72, 0.66], [0.72, 1.3, 2.06]] }, // orqa oynali eshik
+    mirrors: { box: [[0.69, 0.75, -0.4], [0.96, 1.0, -0.12]] },
+  }, // tomi orqa qanotlar bilan yaxlit, alohida bo'yalmaydi
+  vinylY: [0.24, 0.8],
+  headlightPos: [0.61, 0.73, -1.95],
+  ambientPos: [0, 0.8, -0.2],
+  neonSize: [3.1, 5.9],
+  plates: { front: { y: 0.47, z: -2.14 }, rear: { y: 0.45, z: 2.138 } },
+  views: {
+    rims: { pos: [-2.75, 0.6, -2.62], target: [-0.78, 0.32, -1.3] },
+    tires: { pos: [2.75, 0.6, -2.62], target: [0.78, 0.32, -1.3] },
+  },
+}
+
 // Sinov uchun qo'shilgan: modelning muallifi va litsenziyasi aniqlanmagan (README ga qarang)
 const ZEEKR = {
   id: 'zeekr-001',
@@ -352,6 +519,10 @@ export const CARS = [
   MALIBU,
   NEXIA_2,
   LEAPMOTOR_C10,
+  KIA_K5,
+  SKYLINE,
+  SUPRA,
+  RX7,
   FERRARI,
   ZEEKR,
   { id: 'nexia3', name: 'Nexia 3', brand: 'Chevrolet', model: 'Nexia 3', shape: 'sedan', tag: '3D MODEL KERAK' },
@@ -797,12 +968,12 @@ export function visualRating(b, car) {
   s += Math.max(0, w.inch - w.stock.inch) * 0.12
   s += { lip: 0.5, gt: 1 }[frontKit(b, car)] ?? 0
   s += Math.min(1.5, activeParts(b, car).length * 0.5)
-  s += b.tint * 0.7 + b.drop * 0.2 + Math.min(b.camber, 4) * 0.12 + b.offset * 0.1
+  s += (car.noCabin ? 0 : b.tint * 0.7) + b.drop * 0.2 + Math.min(b.camber, 4) * 0.12 + b.offset * 0.1
   if (b.neon) s += 1
   s += Math.min(2, salonChanges(b, car).length * 0.24)
   s += Math.min(1, steerItems(b, car).length * 0.16)
   s += Math.min(1, matChanges(b, car).length * 0.18)
-  if (b.ambient) s += 0.5
+  if (b.ambient && !car.noCabin) s += 0.5
   s += { off: 0, sub: 0.3, duo: 0.6, show: 1 }[audioOf(b, car)]
   if (b.plate && /^(\d)\1\1$|^00\d$|^\d00$/.test(b.plateText.replace(/\D/g, ''))) s += 0.5 // 777, 001, 100...
   return Math.min(10, Math.round(s * 100) / 100)
@@ -845,7 +1016,7 @@ export function computePrice(b, car) {
     const trim = KIT_TRIMS[b.partTrim[p.slot]] ?? KIT_TRIMS.carbon
     if (hasTrim(p) && trim.price) items.push([`${p.label} — ${trim.label}`, trim.price])
   }
-  if (b.tint >= 0.05) items.push([`Tonirovka ${Math.round(b.tint * 100)}%`, 900_000])
+  if (b.tint >= 0.05 && !car.noCabin) items.push([`Tonirovka ${Math.round(b.tint * 100)}%`, 900_000])
   if (b.drop > 0) items.push([`Koilover (−${b.drop} sm)`, 4_500_000])
   if (b.camber > 0) items.push([`Camber ${b.camber}°`, 1_200_000])
   if (b.offset > 0) items.push([`Prostavkalar ${b.offset} sm`, 900_000])
@@ -861,7 +1032,7 @@ export function computePrice(b, car) {
   items.push(...steerItems(b, car))
   const audio = AUDIO[audioOf(b, car)]
   if (audio.price) items.push([`Yukxona audiosi: ${audio.label}`, audio.price, b.audioColor])
-  if (b.ambient) items.push(["Ambient yorug'lik", 2_500_000, b.ambientColor])
+  if (b.ambient && !car.noCabin) items.push(["Ambient yorug'lik", 2_500_000, b.ambientColor])
   for (const p of partsOf(car.id, b.power)) items.push([`${p.name}: ${p.label}`, p.price])
   // gibridda pog'onali quti yo'q: u yerda uzatmalar faqat o'yin uchun
   if (kindOf(car.id) !== 'hybrid' && hasOwnGears(car.id, b)) items.push(['Uzatma nisbatlari: maxsus shesternalar', GEARS_PRICE])

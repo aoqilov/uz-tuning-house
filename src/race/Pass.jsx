@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react'
+import { useRef } from 'react'
 import { useFrame, useLoader } from '@react-three/fiber'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
@@ -8,24 +8,21 @@ import { Barrier, DayLights, Gates, Grove, HALF, roadStrip, roadTexture, shadowQ
 import { GOLD } from './moods'
 import plan from './qamchiq.json'
 import { adsTexture, boardsTexture, rowUv } from './Street'
-import { Crowd, FROM, LEN, TO, Instances, asphalt, basic, box, cell, checker, flat, gateTexture, keep, numbersTexture } from './Track'
+import { Crowd, FROM, TO, Instances, basic, box, cell, checker, flat, gateTexture, keep, numbersTexture } from './Track'
 import { BOARDS, MAX_PLAYERS, laneX, walls } from './tracks'
+import { HEAD, L0, R0, T_IN, T_OUT, WAY, buildTunnel, framesOf, marksTexture, panelTexture, plasterTexture, pool, tileTexture, vaultTexture } from './tunnel'
 
 // ─────────────────────────────────────────────────────────────────────────────
 //  Trassa: Qamchiq dovoni (A373), kechga yaqin. Start z = 0, yo'l vodiy tomonga (janubi-sharqqa) ketadi.
-//  Qoya va jarlik orasidagi to'g'ri yo'l → Qizilsoy tunneli (haqiqiy uzunligida, 415 m) → marra.
+//  Qoya va jarlik orasidagi to'g'ri yo'l → dovon tunneli (415 m, xaritadagi Qizilsoy tunneli) → marra.
+//  Tunnelning o'zi (haqiqiy suratlarga qarab) — tunnel.js.
 //  Tog'lar haqiqiy: balandliklari, rasmi va uzoqdagi tizmalar tools/qamchiq.mjs da NASA SRTM dan hisoblangan.
 //
-//  Kesim (chapdan o'ngga): qoya | qarshi yo'l | beton to'siq | 4 ta poyga polosasi | yelka | jarlik.
+//  Kesim (chapdan o'ngga): qoya | qarshi yo'l | ajratuvchi yer | 4 ta poyga polosasi | yelka | jarlik.
 //  Yo'l doim y = 0 da, tog' shunga nisbatan ko'tariladi va tushadi; yo'l yonida qoya kesiladi, jarlik tomonga tuproq to'kiladi.
 // ─────────────────────────────────────────────────────────────────────────────
 
-const [T_IN, T_OUT] = plan.tunnel
-const [L0, R0] = [-29.6, 19.6] // yo'l uchun kesilgan joy
 const [BACK, AHEAD] = [1000, -2060] // yo'l tog'gacha shu yergacha boradi
-const HEAD = 11.4 // tunnel og'zidagi devor tepasi
-const MAIN = { cx: 0.35, half: 12.85, wall: 3.4, crown: 8.9 } // poyga tunneli
-const SIDE = { cx: -21.4, half: 6.7, wall: 2.9, crown: 7.4 } // qarshi yo'lniki
 const SUN = sunOf(GOLD)
 const seatsOf = (length) => [[2, 70], [60 - length, 90]] // tribunalar [boshi, uzunligi]
 
@@ -34,11 +31,10 @@ const smooth = (a, b, t) => { const k = min(1, max(0, (t - a) / (b - a))); retur
 
 /** 0 — ochiq havo, 1 — tunnel ichi */
 const roofed = (z) => min(1, max(0, min(T_IN - z, z - T_OUT) / 12 + 0.35))
-// tunnel chiroqlari ostidagi sariq yorug'lik
-const pool = (z) => 0.82 + 0.18 * cos((z * 2 * PI) / 12)
-const tone = (amber) => (z) => { const [k, q] = [smooth(0.35, 1, roofed(z)), pool(z)]; return amber.map((c) => 1 + (c * q - 1) * k) }
-const roadTone = tone([0.82, 0.71, 0.58])
-const adsTone = tone([0.7, 0.57, 0.42])
+// tunnel chiroqlari ostidagi yorug'lik
+const tone = (lamp) => (z) => { const [k, q] = [smooth(0.35, 1, roofed(z)), pool(z)]; return lamp.map((c) => 1 + (c * q - 1) * k) }
+const roadTone = tone([0.66, 0.62, 0.56])
+const adsTone = tone([0.56, 0.53, 0.48])
 
 /* ── Tog' ── */
 
@@ -251,8 +247,8 @@ const concreteTexture = () =>
     grain(g, S, S, 30000, 8, 0.12, 3)
   }, true)
 
-// Yozuvlar: 0 — tunnel usti, 1 — joy nomi (oq taxta), 2 — dovon va balandligi
-const WORDS = 3
+// Yozuvlar: 0 — tunnel nomi va uzunligi, 1 — dovon va balandligi
+const WORDS = 2
 const wordsTexture = () =>
   texture(2048, 256 * WORDS, (g, w) => {
     const row = (i, bg, fg, edge, draw) => {
@@ -267,9 +263,8 @@ const wordsTexture = () =>
       draw(i * 256 + 134)
     }
     const say = (text, x, y, size, room) => { g.font = `800 ${size}px Arial, sans-serif`; g.fillText(text, x, y, room) }
-    row(0, '#0f3f86', '#ffffff', '#ffffff', (y) => { say('QIZILSOY TUNNELI', w * 0.41, y, 168, w * 0.74); say('415 m', w * 0.89, y, 132, w * 0.17) })
-    row(1, '#f4f4f0', '#15171c', '#15171c', (y) => say('QIZILSOY', w / 2, y, 190, w * 0.9))
-    row(2, '#0f57b0', '#ffffff', '#ffffff', (y) => { say('QAMCHIQ DOVONI', w * 0.37, y, 160, w * 0.66); say(`${plan.balandlik} m`, w * 0.84, y, 150, w * 0.26) })
+    row(0, '#0f3f86', '#ffffff', '#ffffff', (y) => { say('QAMCHIQ DOVONI TUNNELI', w * 0.41, y, 146, w * 0.76); say('415 m', w * 0.895, y, 128, w * 0.16) })
+    row(1, '#0f57b0', '#ffffff', '#ffffff', (y) => { say('QAMCHIQ DOVONI', w * 0.37, y, 160, w * 0.66); say(`${plan.balandlik} m`, w * 0.84, y, 150, w * 0.26) })
   })
 const wordRow = (geo, i) => rowUv(geo, i, WORDS)
 
@@ -342,119 +337,6 @@ function Backdrop({ sky, far, skyMap, farMap }) {
   )
 }
 
-/* ── Tunnel ── */
-
-// ravoq konturi: u 0…1 chapdan o'ngga, pastdan tepaga va yana pastga
-const arch = ({ cx, half, wall, crown }, grow = 0) => (u) => {
-  const a = PI * (1 - u)
-  return [cx + cos(a) * (half + grow), wall + sin(a) * (crown - wall + grow)]
-}
-
-function buildTunnel(sets, add) {
-  const col = new THREE.Color()
-  // chiroq (sariq) + og'izdan kirgan kun yorug'i
-  const glow = (hex, k, reach = 17) => (x, y, z) => {
-    const day = Math.exp(-max(0, min(T_IN - z, z - T_OUT)) / reach)
-    const up = 0.72 + 0.4 * smooth(1, 8, y)
-    col.set(hex)
-    const p = pool(z) * up * (1 - day * 0.5)
-    return col.setRGB(col.r * k * (0.8 * p + 0.5 * day), col.g * k * (0.62 * p + 0.52 * day), col.b * k * (0.42 * p + 0.58 * day))
-  }
-  const concrete = (g, c, k = 1, even) => {
-    const [p, uv] = [g.attributes.position, g.attributes.uv]
-    for (let i = 0; i < p.count; i++) uv.setXY(i, (p.getX(i) + p.getZ(i)) / 8, p.getY(i) / 8)
-    sets.concrete.push(sunny(flat(g), c, k, even))
-  }
-  const run = (o, z0, z1, k, reach) => {
-    const seg = max(2, round((z0 - z1) / 4))
-    const Z = (v) => z0 + (z1 - z0) * v
-    const bow = arch(o)
-    const vault = skin(26, seg, (u, v) => { const [x, y] = bow(u); return [x, y, Z(v)] })
-    const [p, uv] = [vault.attributes.position, vault.attributes.uv]
-    for (let i = 0; i < p.count; i++) uv.setXY(i, p.getZ(i) / 8, uv.getX(i) * 3.4)
-    sets.concrete.push(sunny(vault, glow('#c9c4ba', k, reach), 1, 1))
-    for (const s of [-1, 1]) {
-      const wall = (y0, y1, d, c, q) => add(skin(seg, 1, (u, v) => [o.cx + s * (o.half - d), y0 + (y1 - y0) * v, Z(u)]), glow(c, k * q, reach), 1, 1)
-      wall(0, 0.9, 0.02, '#7d7a75', 0.9)
-      wall(0.9, o.wall - 0.45, 0.05, '#f1ede2', 1.2)
-      wall(o.wall - 0.45, o.wall - 0.2, 0.06, '#2d6fb0', 1.3)
-      wall(o.wall - 0.2, o.wall, 0.02, '#b9b4aa', 1)
-      // yo'lak
-      const x = o.cx + s * (o.half - 0.45)
-      add(new THREE.BoxGeometry(0.9, 0.3, z0 - z1, 1, 1, seg).translate(x, 0.15, (z0 + z1) / 2), glow('#a9a59c', k, reach), 1, 1)
-    }
-    return bow
-  }
-  const bow = run(MAIN, T_IN, T_OUT, 1)
-  // qarshi yo'lniki: ikki og'zidan ozroq ko'rinadi, ichi qorong'i
-  for (const [a, b] of [[T_IN, T_IN - 90], [T_OUT + 90, T_OUT]]) {
-    run(SIDE, a, b, 0.6, 12)
-    const z = a === T_IN ? b : a
-    add(new THREE.PlaneGeometry(SIDE.half * 2, SIDE.crown + 1).translate(SIDE.cx, SIDE.crown / 2, z), '#0b0a09', 1, 0.3)
-  }
-
-  /* og'izdagi beton devor: ikki ravoqli, chetlari qanotdek pasayadi */
-  const faceAt = (z) => {
-    // qanotning tepasi orqasidagi yerdan sal baland turadi
-    const wing = (x, d) => max(HEAD + 0.8 - max(0, d - 1.5) * 1.1, land(x, z) + 0.7)
-    const steps = [18, 15, 12, 10, 8, 6, 4.5, 3, 1.5]
-    const top = [...steps.map((d) => [L0 - d, wing(L0 - d, d)]), ...steps.toReversed().map((d) => [R0 + d, wing(R0 + d, d)])]
-    const face = new THREE.Shape([[L0 - 18, -9], ...top, [R0 + 18, -9]].map((q) => new THREE.Vector2(...q)))
-    face.holes = holes
-    return face
-  }
-  const holes = []
-  for (const o of [MAIN, SIDE]) {
-    const f = arch(o)
-    const hole = new THREE.Path()
-    hole.moveTo(o.cx - o.half, -0.9)
-    for (let i = 0; i <= 30; i++) hole.lineTo(...f(i / 30))
-    hole.lineTo(o.cx + o.half, -0.9)
-    hole.closePath()
-    holes.push(hole)
-  }
-  for (const [z, s] of [[T_IN, 1], [T_OUT, -1]]) {
-    concrete(new THREE.ExtrudeGeometry(faceAt(z - s * 1.6), { depth: 1.3, bevelEnabled: false }).translate(0, 0, s > 0 ? z - 1.1 : z - 0.2), '#ece6d9', 1.3)
-    add(box(R0 - L0 + 4.4, 0.5, 2, (L0 + R0) / 2, HEAD + 1, z - s * 0.4), '#e9e4d8')
-    // ravoq hoshiyasi: oldinga chiqqan oq halqa, oyoqlarida qizil-oq belgi
-    for (const o of [MAIN, SIDE]) {
-      const [a, b] = [arch(o), arch(o, 0.75)]
-      const front = z + s * 0.75
-      add(skin(40, 1, (u, v) => [...(v ? b(u) : a(u)), front]), '#f3f0e8', 1.05)
-      add(skin(40, 1, (u, v) => [...b(u), front - v * s * 0.75]), '#dcd7cb')
-      const inner = arch(o, -0.05)
-      add(skin(40, 1, (u, v) => [...inner(u), front - v * s * 2.1]), '#c9c2b6', 0.95)
-      for (const q of [-1, 1])
-        for (let i = 0; i < 6; i++) add(box(0.78, (o.wall - 0.1) / 6, 0.8, o.cx + q * (o.half + 0.375), ((i + 0.5) * o.wall) / 6, front - s * 0.38), i % 2 ? '#f5f3ee' : '#c9302c')
-    }
-    // ustidagi yozuv va panjara
-    if (s > 0) {
-      sets.words.push(sunny(flat(wordRow(new THREE.PlaneGeometry(15.4, 1.9).translate(MAIN.cx, 10.6, z + 0.36), 0)), '#ffffff', 1, 0.98))
-      add(box(15.8, 2.2, 0.16, MAIN.cx, 10.6, z + 0.24), '#e8e8e4')
-    }
-    for (let x = L0; x <= R0 + 0.1; x += 2.46) add(box(0.09, 1.1, 0.09, x, HEAD + 1.8, z - s * 0.6), '#6f757b')
-    for (const y of [1.75, 2.3]) add(box(R0 - L0, 0.07, 0.07, (L0 + R0) / 2, HEAD + y, z - s * 0.6), '#7f868d')
-  }
-
-  /* shiftdagi jihozlar */
-  const [leds, exits] = [[], []]
-  for (let z = T_IN - 5; z > T_OUT + 3; z -= 6)
-    for (const u of [0.31, 0.69]) { const [x, y] = bow(u); leds.push({ pos: [x, y - 0.3, z], scale: [0.42, 0.1, 2.5] }) }
-  for (const u of [0.31, 0.69]) { const [x, y] = bow(u); add(box(0.7, 0.08, T_IN - T_OUT - 4, x, y - 0.12, (T_IN + T_OUT) / 2, 100), glow('#8f8b84', 0.8), 1, 1) }
-  const steel = glow('#b6bcc2', 1)
-  const fan = (cy) => (x, y, z) => steel(x, 5, z).multiplyScalar(0.62 + 0.62 * abs(y - cy)) // yumaloqligi sezilsin
-  for (let z = T_IN - 45; z > T_OUT + 20; z -= 90)
-    for (const x of [-1.5, 1.5]) {
-      const [cx, y] = [MAIN.cx + x, MAIN.crown - 1.15]
-      add(new THREE.CylinderGeometry(0.62, 0.62, 4.6, 16, 6, true).rotateX(PI / 2).translate(cx, y, z), fan(y), 1, 1)
-      for (const q of [-2.3, 2.3]) add(new THREE.CircleGeometry(0.6, 16).translate(cx, y, z + q), '#0c0c0d', 1, 0.5)
-      for (const q of [-1.4, 1.4]) add(box(0.1, 1, 0.1, cx, y + 0.8, z + q), glow('#6d6a66', 0.9), 1, 1)
-    }
-  for (let z = T_IN - 25; z > T_OUT + 10; z -= 50)
-    for (const s of [-1, 1]) exits.push({ pos: [MAIN.cx + s * (MAIN.half - 0.12), 2.35, z], scale: [0.1, 0.42, 1.1] })
-  return { leds, exits }
-}
-
 /* ── Elektr minoralari ── */
 
 function towerGeometry() {
@@ -498,7 +380,7 @@ const BLOCK = [[-0.32, 0], [-0.3, 0.1], [-0.16, 0.36], [-0.09, 0.86], [0.09, 0.8
 
 function buildPass(length) {
   const r = rng(12)
-  const sets = { plain: [], ground: [], rock: [], concrete: [], words: [], signs: [], nums: [], boards: [], shadows: [] }
+  const sets = { plain: [], ground: [], rock: [], concrete: [], vault: [], panel: [], plaster: [], tile: [], marks: [], words: [], signs: [], nums: [], boards: [], shadows: [] }
   const add = (g, col, k, even) => sets.plain.push(sunny(flat(g), col, k, even))
   const gravel = (x0, x1, z0, z1, col, k) => sets.ground.push(sunny(lay(x0, x1, z0, z1, { y: -0.015, level: () => 0, dz: 20, nx: 1, tile: 7 }), col, k))
   const road = roadStrip(roadTone)
@@ -508,20 +390,19 @@ function buildPass(length) {
   const open = [[FROM, T_IN], [T_OUT, TO]]
   for (const [a, b] of open) {
     gravel(HALF, R0, a, b, '#a8957c', 0.98)
-    gravel(-13.6, -HALF, a, b, '#8f8a83', 0.98)
-    gravel(-28.4, -13.6, a, b, '#77767a', 0.98)
-    gravel(L0, -28.4, a, b, '#a8957c', 0.98)
-    for (const x of [-27.9, -14.1]) add(lay(x - 0.08, x + 0.08, a, b, { y: 0.012, level: () => 0, dz: 60 }), '#e9e9e4')
-    for (let z = a - 4; z > b + 8; z -= 11.6) add(box(0.15, 0.01, 4, -21, 0.006, z - 2), '#e9e9e4')
+    gravel(WAY[1], -HALF, a, b, '#a39581', 0.98)
+    gravel(...WAY, a, b, '#77767a', 0.98)
+    gravel(L0, WAY[0], a, b, '#a8957c', 0.98)
+    for (const x of [WAY[0] + 0.5, WAY[1] - 0.5]) add(lay(x - 0.08, x + 0.08, a, b, { y: 0.012, level: () => 0, dz: 60 }), '#e9e9e4')
+    for (let z = a - 4; z > b + 8; z -= 11.6) add(box(0.15, 0.01, 4, (WAY[0] + WAY[1]) / 2, 0.006, z - 2), '#e9e9e4')
   }
   for (const [a, b] of [[BACK, FROM], [TO, AHEAD]]) {
-    gravel(-28.4, HALF, a, b, '#77767a', 0.98)
-    gravel(HALF, R0, a, b, '#a8957c', 0.98)
-    gravel(L0, -28.4, a, b, '#a8957c', 0.98)
+    for (const [x0, x1] of [WAY, [-HALF, HALF]]) gravel(x0, x1, a, b, '#77767a', 0.98)
+    for (const [x0, x1] of [[L0, WAY[0]], [WAY[1], -HALF], [HALF, R0]]) gravel(x0, x1, a, b, '#a8957c', 0.98)
   }
   // tunnel ichidagi qarshi yo'l va o'rtadagi yo'laklar
   const dark = (hex, k) => { const c = new THREE.Color(); return (x, y, z) => { const q = Math.exp(-min(T_IN - z, z - T_OUT) / 16); return c.set(hex).multiplyScalar(k * (0.1 + 0.9 * q)) } }
-  for (const [a, b] of [[T_IN, T_IN - 90], [T_OUT + 90, T_OUT]]) add(lay(-28.4, -13.6, a, b, { y: -0.015, level: () => 0, dz: 4 }), dark('#6d6b6a', 1))
+  for (const [a, b] of [[T_IN, T_IN - 90], [T_OUT + 90, T_OUT]]) add(lay(...WAY, a, b, { y: -0.015, level: () => 0, dz: 4 }), dark('#6d6b6a', 1))
   for (const [x0, x1] of [[HALF, 13.2], [-12.5, -HALF]]) add(lay(x0, x1, T_IN, T_OUT, { y: -0.01, level: () => 0, dz: 4 }), (x, y, z) => new THREE.Color('#5f5c58').multiply(new THREE.Color(...roadTone(z))), 1, 1)
 
   /* beton to'siqlar: 3 m lik bo'laklar */
@@ -531,13 +412,8 @@ function buildPass(length) {
     for (let z = z0 - 3; z > z1; z -= 3) gaps.push({ pos: [x, 0.43, z], scale: [0.2, 0.88, 0.05] })
   }
   for (const [a, b] of open) {
-    blocks(-12.85, a, b)
-    blocks(-28.95, a, b)
+    for (const x of [WAY[0] - 0.55, WAY[1] + 0.55, -12.85]) blocks(x, a, b)
     blocks(R0 - 0.75, a, b)
-  }
-  for (const [x, s] of [[-13.6, 1], [-13.6, -1]]) { // ikki tunnel orasidagi ustun oldida sariq-qora yostiq
-    const z = s > 0 ? T_IN + 1.7 : T_OUT - 1.7
-    for (let i = 0; i < 6; i++) add(box(1.3, 0.24, 1.1, x, 0.12 + i * 0.24, z), i % 2 ? '#17181a' : '#f0b51e')
   }
 
   /* start va marra darvozalari */
@@ -558,10 +434,9 @@ function buildPass(length) {
         add(box(1.05, y, len, x, y / 2, z0 - len / 2, 1), row % 2 ? '#c4cad0' : '#aab2ba')
         for (let z = z0 - 0.6; z > z0 - len; z -= 0.68) if (r() < 0.72) crowd.push([x + (r() - 0.5) * 0.3, y, z + (r() - 0.5) * 0.25, 0.85 + r() * 0.3, r()])
       }
-  for (const [z, s] of [[T_IN, 1], [T_OUT, -1]]) for (let x = L0 + 1; x < R0; x += 0.8) if (r() < 0.55) crowd.push([x, HEAD + 0.1, z - s * (1.3 + r() * 1.3), 0.9 + r() * 0.25, r()])
 
   /* tunnel */
-  const { leds, exits } = buildTunnel(sets, add)
+  const { leds, exits, frames } = buildTunnel(sets, add, land)
 
   /* belgilar */
   const board = (x, z, w, h, y, i, posts = 2) => {
@@ -570,10 +445,10 @@ function buildPass(length) {
     add(box(w + 0.1, h + 0.1, 0.1, x, y, z), '#b9bec3')
     for (let k = 0; k < posts; k++) { const px = x + (k - (posts - 1) / 2) * w * 0.6; add(box(0.14, y - y0 + h / 2, 0.14, px, (y + y0) / 2, z - 0.1), '#eceae4') }
   }
-  board(23.4, -140, 7, 1.05, 4, 1)
-  board(23.4, -255, 9.6, 1.35, 4.3, 2)
+  board(23.4, -140, 9.6, 1.35, 4.3, 1)
+  board(23.4, -305, 9.6, 1.2, 4.2, 0) // tunnel nomi: devorning o'zida haqiqiysida ham yozuv yo'q
   ;[[-185, 1], [-345, 1], [-930, -1], [-1140, 1]].filter(([z]) => !bySeats(z, 8)).forEach(([z, s], i) => { // katta shchitlar
-    const x = s > 0 ? 26.5 : -34.5
+    const x = s > 0 ? 26.5 : L0 - 5
     const y = max(0, land(x, z))
     sets.signs.push(sunny(flat(rowUv(new THREE.PlaneGeometry(11, 5.5).translate(x, y + 8.4, z + 0.24), i % BOARDS.length, BOARDS.length)), '#ffffff', 1, 0.95))
     add(box(11.4, 5.9, 0.4, x, y + 8.4, z), '#5d6570')
@@ -601,7 +476,9 @@ function buildPass(length) {
   const wires = []
   const seen = new Set()
   for (const l of plan.simlar) {
-    const pts = l.map(([x, z]) => new THREE.Vector3(x, land(x, z), z))
+    // yo'l kesimi haqiqiysidan keng: unga tushib qolgan minora chetga suriladi (tunnel ustidagisi joyida)
+    const clear = (x, z) => (x > R0 + 8 || x < L0 - 8 || (z < T_IN - 20 && z > T_OUT + 20) ? x : x < 0 ? L0 - 8 : R0 + 8)
+    const pts = l.map(([x, z]) => new THREE.Vector3(clear(x, z), land(clear(x, z), z), z))
     pts.forEach((p, i) => {
       const id = `${round(p.x / 12)},${round(p.z / 12)}`
       if (seen.has(id)) return
@@ -656,7 +533,7 @@ function buildPass(length) {
   const geo = {}
   for (const [k, list] of Object.entries(sets)) if (list.length) geo[k] = mergeGeometries(list)
   Object.values(sets).flat().forEach((g) => g.dispose())
-  return { geo, road, mountain, wire, crowd, trees, stones, gaps, leds, exits }
+  return { geo, road, mountain, wire, crowd, trees, stones, gaps, leds, exits, frames }
 }
 
 const stoneGeometry = () => {
@@ -677,14 +554,14 @@ const FILES = ['yer', 'ufq'].map((k) => `${import.meta.env.BASE_URL}maps/qamchiq
 
 export function Pass({ length, players }) {
   const [ground, ridges] = useLoader(THREE.TextureLoader, FILES)
-  const { geo, road, mountain, wire, crowd, trees, stones, gaps, leds, exits } = keep(`qamchiq-${length}`, () => under(GOLD, () => buildPass(length)))
+  const { geo, road, mountain, wire, crowd, trees, stones, gaps, leds, exits, frames } = keep(`qamchiq-${length}`, () => under(GOLD, () => buildPass(length)))
   const tex = keep('qamchiq-tex', () => {
     const grit = gritTexture()
     grit.channel = 1
     for (const t of [ground, ridges]) Object.assign(t, { colorSpace: THREE.SRGBColorSpace, anisotropy: 8, needsUpdate: true })
     ridges.wrapS = THREE.RepeatWrapping
     return {
-      ground, ridges, grit, road: roadTexture('#eceae4', '#7f7d7b'), dirt: turfTexture(), rock: rockTexture(), concrete: concreteTexture(), words: wordsTexture(), trees: treesTexture(), sky: eveningTexture(),
+      ground, ridges, grit, road: roadTexture('#eceae4', '#7f7d7b'), dirt: turfTexture(), rock: rockTexture(), concrete: concreteTexture(), vault: vaultTexture(), panel: panelTexture(), plaster: plasterTexture(), tile: tileTexture(), marks: marksTexture(), words: wordsTexture(), trees: treesTexture(), sky: eveningTexture(),
       signs: boardsTexture(), ads: adsTexture(), nums: numbersTexture(), check: checker(46, 4), start: gateTexture('START', 'UZ TUNING HOUSE', '#d3ef8a'),
     }
   })
@@ -694,6 +571,7 @@ export function Pass({ length, players }) {
     ground: basic({ map: tex.dirt, vertexColors: true, side: THREE.DoubleSide }),
     rock: basic({ map: tex.rock, vertexColors: true, side: THREE.DoubleSide }),
     concrete: basic({ map: tex.concrete, vertexColors: true, side: THREE.DoubleSide }),
+    ...Object.fromEntries(['vault', 'panel', 'plaster', 'tile', 'marks'].map((k) => [k, basic({ map: tex[k], vertexColors: true, side: THREE.DoubleSide })])),
     words: basic({ map: tex.words, vertexColors: true, side: THREE.DoubleSide }),
     signs: basic({ map: tex.signs, vertexColors: true, side: THREE.DoubleSide }),
     shadows: basic({ color: '#0d0d14', transparent: true, opacity: 0.42, depthWrite: false }),
@@ -704,7 +582,7 @@ export function Pass({ length, players }) {
     land: basic({ map: tex.ground, aoMap: tex.grit, aoMapIntensity: 1, color: new THREE.Color().setScalar(1 / GRIT), side: THREE.DoubleSide }),
     wide: basic({ map: tex.ground, side: THREE.DoubleSide }),
     wire: new THREE.LineBasicMaterial({ color: '#4d5056', transparent: true, opacity: 0.6 }),
-    stone: under(GOLD, stoneGeometry), sky: bandGeometry(SKY_LOW, 90, 1300, 24), far: bandGeometry(...plan.ufq, 6200, 6), // shaffof, tog'lardan keyin chiziladi: ulardan uzoqda tursin
+    ...framesOf(), stone: under(GOLD, stoneGeometry), sky: bandGeometry(SKY_LOW, 90, 1300, 24), far: bandGeometry(...plan.ufq, 6200, 6), // shaffof, tog'lardan keyin chiziladi: ulardan uzoqda tursin
   }))
   const [left, right] = walls(players)
   const wall = { map: tex.ads, plain: mat.plain, shadow: mat.shadows, mood: GOLD, dim: adsTone, tube: plan.tunnel, cast: CAST }
@@ -725,8 +603,10 @@ export function Pass({ length, players }) {
       </Instances>
       <Instances items={leds}>
         <boxGeometry />
-        <meshBasicMaterial color={[5.2, 3.3, 1.35]} toneMapped={false} />
+        <meshBasicMaterial color={[3.6, 3.4, 3]} toneMapped={false} />
       </Instances>
+      <Instances items={frames[0]} geometry={one.rib} material={mat.plain} />
+      <Instances items={frames[1]} geometry={one.tie} material={mat.plain} />
       <Instances items={exits}>
         <boxGeometry />
         <meshBasicMaterial color={[0.25, 1.9, 0.75]} toneMapped={false} />
@@ -747,4 +627,4 @@ const DOME = {
   land: 'rgba(126,104,78,0.9)', high: 44, sun: '#ffd9a0', power: 24,
 }
 export const PassLights = () => <DayLights mood={GOLD} dome={DOME} />
-export const PASS = { sky: GOLD.haze, fog: [GOLD.haze, ...GOLD.fog], far: 6500, sun: SUN, sunColor: '#ffdcaa', power: 3.7, lamp: '#ffe2bd', roofed }
+export const PASS = { sky: GOLD.haze, fog: [GOLD.haze, ...GOLD.fog], far: 6500, sun: SUN, sunColor: '#ffdcaa', power: 3.7, lamp: '#fff1de', roofed }

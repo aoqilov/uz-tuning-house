@@ -17,6 +17,7 @@ import { boxUV, createCabinMaterials, doorUV, splitMesh } from './cabin'
 import { setSurface } from './surfaces'
 import { createGlass, thinGlass } from './glass'
 import { markInner } from './optimize'
+import { buildPopup } from './popup'
 
 const DRACO = '/draco/'
 const { damp, degToRad } = THREE.MathUtils
@@ -93,11 +94,13 @@ function prepareModel(scene, salon, cfg) {
     doors = buildHinges(root, nameOf)
     chassis.push({ o: doors.group, baseY: 0 })
   }
+  const popup = cfg.popup ? buildPopup(root, findMeshes(root, cfg.popup), cfg.popup) : null
+  if (popup) chassis.push({ o: popup.group, baseY: 0 })
   // tashqi yuzalar (bo'yoq, oyna, g'ildirak) aksda ko'rinadi — ular salon qutisiga sig'sa ham
   const outer = new Set([...findMeshes(root, cfg.parts.body), ...findMeshes(root, cfg.parts.glass)])
   for (const w of wheels) w.o.traverse((o) => outer.add(o))
   markInner(root, (o) => !outer.has(o) && !orig(o).material.transparent)
-  return (scene.userData.prepared = { root, chassis, wheels, salon, salonSrc, doors })
+  return (scene.userData.prepared = { root, chassis, wheels, salon, salonSrc, doors, popup })
 }
 
 // O'qi markazda bo'lgan guruh: mesh nuqtalari root koordinatalarida (metr), o'zi teskari surilgan
@@ -284,8 +287,10 @@ function createParts(prepared, cfg, maxAniso) {
   const rim = new THREE.MeshStandardMaterial({ color: '#c9ccd1', metalness: 1, roughness: 0.32 })
   const rimParts = swaps(findMeshes(root, P.rims), rim)
 
-  const headOn = new THREE.MeshStandardMaterial({ color: '#000000', emissive: '#f4f8ff', emissiveIntensity: 6 })
-  const tailOn = new THREE.MeshStandardMaterial({ color: '#000000', emissive: '#ff1a1a', emissiveIntensity: cfg.tailGlow ?? 5 }) // tailGlow: katta qizil shisha oqarib ketmasin
+  // chiroq shishasi modelda ikki tomonlama bo'lsa, yoniq holatda ham shunday (Skyline farasi teskari qaragan)
+  const sideOf = (spec) => (findMeshes(root, spec).some((o) => orig(o).material.side === THREE.DoubleSide) ? THREE.DoubleSide : THREE.FrontSide)
+  const headOn = new THREE.MeshStandardMaterial({ color: '#000000', emissive: '#f4f8ff', emissiveIntensity: 6, side: sideOf(P.headlights) })
+  const tailOn = new THREE.MeshStandardMaterial({ color: '#000000', emissive: '#ff1a1a', emissiveIntensity: cfg.tailGlow ?? 5, side: sideOf(P.taillights) }) // tailGlow: katta qizil shisha oqarib ketmasin
   const lamps = [...swaps(findMeshes(root, P.headlights), headOn), ...swaps(findMeshes(root, P.taillights), tailOn)]
 
   // Alohida materialli salon zonalari: parts.zones { zona: spec } (Malibu) yoki eski usul —
@@ -656,6 +661,12 @@ export function Car({ cfg, race }) {
 
     const open = useStore.getState().doors
     for (const d of parts.doors?.list ?? []) d.pivot.rotation[d.axis ?? 'y'] = damp(d.pivot.rotation[d.axis ?? 'y'], open[d.key] ? d.angle : 0, 3.2, dt)
+
+    if (parts.popup) {
+      const { rotation } = parts.popup.lid
+      const up = lightsOn(useStore.getState()) ? cfg.popup.angle : 0
+      rotation.x = race ? up : damp(rotation.x, up, 4, dt)
+    }
 
     parts.body.color.lerp(s.paint.set(b.paint === 'stock' ? cfg.defaultPaint : b.paint), k)
     parts.kit.trims.paint.color.copy(parts.body.color)

@@ -63,6 +63,10 @@
 .rc-nos div { flex: 1; height: 10px; border-radius: 5px; overflow: hidden; background: rgba(255, 255, 255, 0.14); }
 .rc-nos i { display: block; height: 100%; background: linear-gradient(90deg, #1f6bff, #5fd0ff); transform-origin: left; }
 .nos-on .rc-nos i { background: #dff4ff; }
+.rc-grip { color: #c9d1d3; }
+.rc-grip i, .nos-on .rc-grip i { background: #6fdc2a; }
+.rc-grip i.mid { background: #e5a51d; }
+.rc-grip i.bad { background: #ff4b2e; }
 
 .rc-keys { position: absolute; left: 26px; bottom: 26px; display: flex; flex-direction: column; gap: 7px; font-size: 18px; text-shadow: 0 1px 5px #000; }
 .rc-tip { position: absolute; left: 50%; bottom: 40px; transform: translateX(-50%); padding: 10px 22px 12px; border-radius: 10px; text-align: center; background: rgba(14, 17, 18, 0.8); }

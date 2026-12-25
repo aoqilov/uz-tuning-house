@@ -269,8 +269,10 @@ Boshqaruv: `↑`/`W` — gaz, bo'sh joy/`→` — uzatma, `Shift`/`N` — nitro,
 | `buildings.js` | shu ko'chadagi binolar: devor teksturalari kodda chizilgan (fotosurat va brend belgisi yo'q), taniqlilari — `LANDMARKS` |
 | `Street.jsx`, `karimov.json` | "Islom Karimov ko'chasi" trassasi. Binolar rejasi — `npm run kocha` (OpenStreetMap, © mualliflari, ODbL: manba ko'rsatilishi shart) |
 | `Highway.jsx`, `olympic.js`, `day.js`, `yangi.json` | "Yangi O'zbekiston yo'li" trassasi (kunduzi): yo'l, park, tunnel; Olimpiya shaharchasi va monument; quyosh, osmon, yer balandligi. Joylar rejasi — `npm run magistral` (OpenStreetMap, © mualliflari, ODbL) |
-| `Pass.jsx`, `qamchiq.json`, `moods.js` | "Qamchiq dovoni" trassasi (kechga yaqin): qoya, jarlik, Qizilsoy tunneli. Tog'lar — `npm run qamchiq` (balandliklar NASA SRTM, yo'l va elektr minoralari OpenStreetMap). `moods.js` — kunduzgi kartalarning quyoshi va tumani |
-| `Track.jsx`, `RaceScene.jsx`, `RaceHud.jsx`, `engine.js` | yo'lak, sahna va kamera, interfeys, dvigatel ovozi |
+| `Pass.jsx`, `tunnel.js`, `qamchiq.json`, `moods.js` | "Qamchiq dovoni" trassasi (kechga yaqin): qoya, jarlik, dovon tunneli. Tog'lar — `npm run qamchiq` (balandliklar NASA SRTM, yo'l va elektr minoralari OpenStreetMap). `moods.js` — kunduzgi kartalarning quyoshi va tumani |
+| `Avenue.jsx`, `stadium.js`, `bunyodkor.json` | "Bunyodkor shoh ko'chasi" trassasi (yomg'irli kech): yo'l, Cho'ponota ko'prigi, qarshi yo'ldagi mashinalar; Milliy stadion, piyodalar ko'prigi va uylar. Joylar rejasi — `npm run bunyodkor` (OpenStreetMap, © mualliflari, ODbL) |
+| `wet.js`, `Rain.jsx`, `drops.js`, `../scene/RainLens.jsx` | yomg'ir: chiroqlar formulasi va nam yo'l shaderi; tomchilar, sachrash, balon suvi, aks; kuzov va oynadagi tomchilar; linzadagi tomchi va tezlik effekti |
+| `Track.jsx`, `RaceScene.jsx`, `RaceHud.jsx`, `engine.js` | yo'lak, sahna va kamera, interfeys, dvigatel va yomg'ir ovozi |
 
 **Tezlanish haqiqiy mashinaga moslangan.** `specs.js` dagi `real` — sinov yoki pasport raqami; `npm run race:check` hisobni shu bilan
 solishtiradi (farq 3% dan oshmasin) va har bir kuchaytirish mashinani haqiqatan tezlashtirishini tekshiradi.
@@ -281,6 +283,10 @@ solishtiradi (farq 3% dan oshmasin) va har bir kuchaytirish mashinani haqiqatan 
 | Malibu 2 (1.5T) | turbo | 0–60 mil: 8.3 / 8.2 s, 402 m: 16.4 / 16.4 s | Car and Driver, 2016 |
 | Nexia 2 (1.6) | atmosfera | 11.0 / 11.0 s | Nexia N150 1.6 16V pasporti (auto-data.net); uzatma nisbatlari taxminiy |
 | Leapmotor C10 | elektro | 7.4 / 7.5 s | 218 o.k. elektro versiya pasporti (auto-data.net); reduktor nisbati taxminiy |
+| Kia K5 (2.5 GDI) | atmosfera | 8.6 / 8.6 s | 194 o.k. GT Line, auto.ru katalogi; uzatma nisbatlari 1.6T versiyasiniki (2.5 niki topilmadi) |
+| Nissan Skyline GT-R (R34) | turbo | 4.8 / 4.9 s, 402 m: 13.3 / 13.1 s | V-Spec sinovi (whichcar.com.au); nam yo'l qoidalariga moslash uchun balon ilashishi 0.95 |
+| Toyota Supra (A80) | turbo | 0–97 km/soat: 4.6 / 4.6 s, 0–161: 11.2 / 11.1, 0–209: 20.0 / 19.9, 0–241: 29.4 / 29.6 s, 402 m: 13.2 / 13.1 s, chegarasi 257 km/soat | Car and Driver, 1993-yil mart ([supercars.net dagi nusxasi](https://www.supercars.net/blog/1993-toyota-supra-guide-history-specifications-performance/)): Turbo, 6 pog'onali, 320 o.k. Bosh uzatma 3.133 — egalar forumidan |
+| Mazda RX-7 (FD) | turbo (rotor) | 0–97 km/soat: 5.0 / 5.1 s, 402 m: 13.6 / 13.4 s | 0–97 — Type RS, 280 o.k. ([AutoZine](https://blog.autozine.org/Archive/Mazda/old/RX7.html)); 402 m — [Best Car](https://bestcarweb.jp/feature/column/944078?prd=2) sinovi, 1991-yilgi 255 o.k. versiyasi |
 | Ferrari 458 | atmosfera | 3.3 / 3.3 s, 1000 m: 19.6 / 19.8 s | Quattroruote |
 | Zeekr 001 AWD | elektro | 3.8 / 3.8 s | pasport |
 
@@ -307,10 +313,19 @@ Yo'l doim tekis: tushish `day.js` → `rise` da atrofdagi yerni ko'tarib ko'rsat
 
 **Qamchiq dovoni.** A373 ning Qizilsoy tunneli oldidagi haqiqatan to'g'ri bo'lagi, 2198 m balandlikda. Tog'lar shakli haqiqiy; tunnel asl uzunligida (415 m), 440–856-metrlarda.
 402 m poygada marra tunnel og'zida, tormozlash ichida. Haqiqiydan farqi: tunnel ikki polosali, bu yerda to'rtta; tunneldan keyin yo'l buriladi, o'yinda to'g'ri;
-yo'lning nishabi yo'q; tunnel og'zi va ichining ko'rinishi taxminiy (aniq rasm topilmadi). `tools/qamchiq.mjs` uchta fayl yozadi: `qamchiq.json`, `maps/qamchiq-yer.webp` (tepadan, quyosh va
+yo'lning nishabi yo'q. Tunnel og'zi va ichi foydalanuvchi bergan ikki kadrga *qarab* yasalgan (`tunnel.js`): oq devor, ko'k hoshiya, bayroqli baland qism, qorovulxona; ichida metall shift, po'lat ramalar,
+quvurlar, oq panellar. O'yinda tunnel nomi — "Qamchiq dovoni" (foydalanuvchi tanlovi); joyi va uzunligi xaritadagi Qizilsoy tunneliniki. `tools/qamchiq.mjs` uchta fayl yozadi: `qamchiq.json`, `maps/qamchiq-yer.webp` (tepadan, quyosh va
 soyasi bilan) va `maps/qamchiq-ufq.webp` (uzoqdagi tizmalar). Rang va qor shu vositadagi `albedo` da, quyosh o'zgarsa (`moods.js` → `GOLD`) vositani qayta ishlating.
 
-**Polosa va reklama.** Uchala haqiqiy yo'l kartasi (Islom Karimov ko'chasi, Yangi O'zbekiston yo'li, Qamchiq dovoni) doim 4 polosali. O'yinchi soniga qarab faqat reklama to'siqlari suriladi: 2 mashinada o'rtadagi
+**Bunyodkor shoh ko'chasi (yomg'ir).** Start Milliy stadion oldida, yo'l Cho'ponota ko'prigidan o'tib, markazga boradi. Stadion, uylar, piyodalar ko'prigi, metro va
+bekatlarning o'rni haqiqiy (OpenStreetMap), ko'prik uzunligi 676 m (president.uz). Ko'rinishi Wikimedia Commons, president.uz va afisha.uz dagi suratlarga *qarab* kodda yasalgan, suratning o'zi
+ishlatilmagan. Haqiqiydan farqi: yo'l to'g'rilangan va kengroq, ko'prik tekis (atrofdagi yer pastga tushadi: `wet.js` → `level`), do'kon yozuvlari umumiy, uylarning devori taxminiy.
+`TRACKS` da `wet: true` hammasini yoqadi: `sim.js` → `WET` (ilashish 30% kam; shataksirasa yana kamayadi; 6 ta ko'lmakda 72 km/soatdan boshlab balon suv ustida sirpanadi, hamma polosada
+bir xil), rekord alohida saqlanadi (`~nam`), pastroq kamera, tomchilar, tovush. Gazni oxirigacha bosib turgan yutqazadi, g'ildirak shataksiraganda bir lahza qo'yib bosgan yutadi — `race:check` shuni ham tekshiradi.
+"Past" sifatda aks va linza effekti yo'q, tomchi kam. Rangni o'zgartirsangiz: `wet.js` → `pre` — ekrandagi rang tuzatgich to'q ranglarni qoraytirishini hisobga oladi.
+Fayl nomida `rain.js` va `Rain.jsx` birga turmasin: Windows ularni bitta deb biladi.
+
+**Polosa va reklama.** To'rtala haqiqiy yo'l kartasi (Islom Karimov ko'chasi, Yangi O'zbekiston yo'li, Qamchiq dovoni, Bunyodkor shoh ko'chasi) doim 4 polosali. O'yinchi soniga qarab faqat reklama to'siqlari suriladi: 2 mashinada o'rtadagi
 ikki polosa, 3 tada chapga yana bittasi ochiladi, 4 tada hammasi. Siz doim eng o'ngdasiz. Brend topilsa, `tracks.js` → `ADS` ga matni va ranglari yoziladi.
 "Tungi trassa" 2 polosali, u yerda faqat 2 mashina.
 
@@ -382,6 +397,20 @@ Realistik ko'rinish asosan brauzerdagi material va yorug'likdan keladi (bu kodda
 - **Leapmotor C10** — “LEAPMOTORS C10”, muallif **GARAGISTA** ([Sketchfab](https://sketchfab.com/3d-models/leapmotors-c10-6206d1ddcc1b4c1288ba75d521b29b83)), **CC BY 4.0**:
   tijoriy foydalanish mumkin, muallif ko'rsatilishi shart. O'zgartirilgan: zaryad qopqog'i yopilgan, materiallari va salon qismlari ajratilgan.
   Asl fayl: `models/leapmotor-c10/`, saytdagisi — `npm run leapmotor` (`tools/leapmotor.mjs`).
+- **Kia K5** — “Kia optima k5”, muallif **dannzjs** ([Sketchfab](https://sketchfab.com/3d-models/kia-optima-k5-6fc788c08348419d92588f2f541c5b50)), **CC BY 4.0**:
+  tijoriy foydalanish mumkin, muallif ko'rsatilishi shart. O'zgartirilgan: begona bo'laklar (Tesla belgisi, ortiqcha ramka) olib tashlangan,
+  rul chapga o'tkazilgan, ekran o'rtaga qo'yilgan, disk va o'rindiqlar yengillashtirilgan. Saloni soddalashtirilgan, haqiqiy K5 paneli emas.
+  Asl fayl: `models/kia-k5/`, saytdagisi — `npm run k5` (`tools/k5.mjs`).
+- **Nissan Skyline GT-R (R34)** — “Nissan Skyline R34 GT-R”, muallif **Lexyc16** ([Sketchfab](https://sketchfab.com/3d-models/nissan-skyline-r34-gt-r-ff8fb2251dfa4bb9979e7022c5a6666c)), **CC BY 4.0**:
+  tijoriy foydalanish mumkin, muallif ko'rsatilishi shart. O'zgartirilgan: materiallari ajratilgan, tormoz diski va supporti qo'shilgan, oynasi qoraytirilgan.
+  Modelda salon yo'q, shuning uchun Salon va tonirovka bo'limlari chiqmaydi (`noCabin`). Asl fayl: `models/skyline-r34/`, saytdagisi — `npm run skyline` (`tools/skyline.mjs`).
+- **Toyota Supra (A80)** — “Toyota Supra MK4 | supra 1997”, muallif **Pooya_dh** ([Sketchfab](https://sketchfab.com/3d-models/toyota-supra-mk4-supra-1997-free-download-18e530a1f4e04b4bbc5f51a09e2f95e2)), **CC BY-NC 4.0**:
+  tijoriy foydalanish **taqiqlangan**. Pulli saytda ishlatish uchun muallifdan ruxsat olish kerak. O'zgartirilgan: materiallari ajratilgan, salon charmi istalgan rangga bo'yaladigan qilingan.
+  Tomi orqa qanotlar bilan yaxlit, alohida bo'yalmaydi. Asl fayl: `models/supra-a80/`, saytdagisi — `npm run supra` (`tools/supra.mjs`).
+- **Mazda RX-7 (FD)** — “Mazda RX-7 FD”, muallif **Lexyc16** ([Sketchfab](https://sketchfab.com/3d-models/mazda-rx-7-fd-d35ff630df614771b82e7b2f59035b1e)), **CC BY 4.0**:
+  tijoriy foydalanish mumkin, muallif ko'rsatilishi shart. O'zgartirilgan: materiallari ajratilgan, disk ichi va tormozlari qo'shilgan, oynasi qoraytirilgan.
+  Yashirin faralari chiroq yonganda ko'tariladi (`popup` maydoni, `src/scene/popup.js`). Salon yo'q (`noCabin`), tomi alohida bo'yalmaydi.
+  Asl fayl: `models/rx7-fd/`, saytdagisi — `npm run rx7` (`tools/rx7.mjs`).
 - **Zeekr 001** — “2023 Geely Zeekr 001 with interior” (foydalanuvchi bergan FBX), **muallifi va litsenziyasi aniqlanmagan**:
   faqat ichki sinov uchun. Saytni mijozlarga ochishdan yoki faylni GitHub'ga qo'yishdan oldin litsenziyani tekshiring.
   Asl fayl: `models/zeekr-001/`, saytdagisi — `npm run zeekr` (Blender: orqa eshiklar joyiga suriladi, materiallar nomlanadi).

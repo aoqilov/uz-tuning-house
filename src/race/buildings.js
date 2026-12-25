@@ -9,12 +9,12 @@ import { box, facadeTexture } from './Track'
 //  Taniqli binolar (LANDMARKS) alohida yasalgan, qolganlari turi (kind) bo'yicha umumiy devor bilan chiqadi.
 // ─────────────────────────────────────────────────────────────────────────────
 
-const WARM = (r) => `rgb(255,${190 + r() * 45},${120 + r() * 70})`
-const COOL = (r) => `rgb(${200 + r() * 40},${222 + r() * 25},255)`
+export const WARM = (r) => `rgb(255,${190 + r() * 45},${120 + r() * 70})`
+export const COOL = (r) => `rgb(${200 + r() * 40},${222 + r() * 25},255)`
 
 /* ── Teksturalar: hammasi 16 × 16 katak (qavat × deraza), boshqasi izohda ── */
 
-const tiles = (size, base, draw) => () =>
+export const tiles = (size, base, draw) => () =>
   texture(size, size, (g, S) => {
     g.fillStyle = base
     g.fillRect(0, 0, S, S)
@@ -309,17 +309,18 @@ const base = () =>
     for (let i = 0; i < 4; i++) g.fillRect(i * c, S * 0.88, 26, S * 0.12)
   }, true)
 
+export const facadeSet = { flat: facadeTexture, glass, stone }
 export const FACADES = { flat: facadeTexture, glass, fins, teal, frame, terra, stone, palace, arches, lattice, base }
 // uzoqdan ko'rinadigan baland minoralarni tuman yutib yubormaydi
 export const CLEAR = new Set(['glass', 'fins', 'teal', 'frame', 'terra'])
 
 /* ── Devorlar ── */
 
-const even = (c, up = 0) => (y) => c.map((v) => v * (1 + up * Math.exp(-y / 9))) // up — pastdan yoritilishi
+export const even = (c, up = 0) => (y) => c.map((v) => v * (1 + up * Math.exp(-y / 9))) // up — pastdan yoritilishi
 
 // Ko'pburchak bo'ylab devor. cellW × cellH — bitta deraza katagi (m); cells, cellsV — teksturadagi kataklar soni (eni, bo'yi)
 // shade(y) — rang ko'paytmasi; only(nx, nz) — faqat shu tomonga qaragan devorlar (tashqi normal: −X chap, +Z orqa/start tomoni)
-function wall(out, poly, y0, y1, { cellW = 3, cellH = 3.6, cells = 16, cellsV = cells, u0 = 0, v0 = 0, shade = even([0.7, 0.72, 0.78]), only }) {
+export function wall(out, poly, y0, y1, { cellW = 3, cellH = 3.6, cells = 16, cellsV = cells, u0 = 0, v0 = 0, shade = even([0.7, 0.72, 0.78]), only }) {
   const area = poly.reduce((s, [x, z], i) => { const [a, b] = poly[(i + 1) % poly.length]; return s + x * b - a * z }, 0)
   const ring = area > 0 ? [...poly].reverse() : poly
   const rows = Math.max(1, Math.round((y1 - y0) / cellH))
@@ -345,12 +346,12 @@ function wall(out, poly, y0, y1, { cellW = 3, cellH = 3.6, cells = 16, cellsV = 
   })
 }
 const rect = (x, z, w, d) => [[x - w / 2, z - d / 2], [x + w / 2, z - d / 2], [x + w / 2, z + d / 2], [x - w / 2, z + d / 2]]
-const bounds = (p) => {
+export const bounds = (p) => {
   const [xs, zs] = [p.map((q) => q[0]), p.map((q) => q[1])]
   const [x0, x1, z0, z1] = [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)]
   return { x: (x0 + x1) / 2, z: (z0 + z1) / 2, w: x1 - x0, d: z1 - z0, x0, x1, z0, z1 }
 }
-const grow = (p, k) => {
+export const grow = (p, k) => {
   const { x, z, w, d } = bounds(p)
   return p.map(([a, b]) => [x + ((a - x) * (w + 2 * k)) / w, z + ((b - z) * (d + 2 * k)) / d])
 }

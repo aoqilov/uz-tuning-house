@@ -174,6 +174,7 @@ export const useStore = create((set, get) => ({
 
   lights: false,
   daylight: false, // kunduzgi poyga trassasi: vinyetka va neon nuri kuchsizroq (RaceScene qo'yadi)
+  wet: false, // yomg'irli poyga trassasi: linzadagi tomchilar va tezlik effekti (RaceScene qo'yadi)
   toggleLights: () => set((s) => ({ lights: !s.lights })),
 
   // Ochiq eshiklar (fl, fr, rl, rr, tail — orqa eshik) — faqat ko'rinish, havolaga yozilmaydi

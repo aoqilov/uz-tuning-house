@@ -14,11 +14,15 @@ const FLY = [[45, 4, 5.5, 26, 13], [-330, 6, 9, 48, 14], [-520, 4, 16, 10, 12], 
 // Qamchiq: yo'l bo'ylab ko'tarilib, tunnel ustidagi tog'dan oshib o'tadi
 const OVER = [[60, 3, 5, -12, 9], [-240, 7, 13, -4, 20], [-420, 6, 38, -6, 52], [-650, 14, 112, 4, 100], [-880, 6, 66, 2, 44], [-1080, -2, 22, -8, 26]]
 
+// Bunyodkor: stadion yonidan ko'tarilib, ko'prik va piyodalar yo'lagi ustidan o'tadi
+const RAINY = [[52, 4, 9, 44, 3], [-60, -2, 13, 62, 1], [-210, -5, 17, 44, -8], [-400, -9, 15, 8, -3], [-640, 3, 9, -12, 0], [-1060, 4, 8, 8, 0]]
+
 export const TRACKS = {
-  // osm — reja OpenStreetMap'dan (manbasi ekranda ko'rsatiladi), day — kunduzgi, lights — kunduzi ham chiroq yoniq, srtm — tog'lar NASA balandliklaridan; karta ekranidagi kamera: wide — qanchalik yonga qaraydi yoki fly — o'z yo'li
+  // osm — reja OpenStreetMap'dan (manbasi ekranda ko'rsatiladi), day — kunduzgi, lights — kunduzi ham chiroq yoniq, srtm — tog'lar NASA balandliklaridan; karta ekranidagi kamera: wide — qanchalik yonga qaraydi yoki fly — o'z yo'li; wet — yomg'ir: nam yo'l fizikasi (sim.js → WET), suv sachrashi va tovushi (Rain.jsx)
   karimov: { label: "Islom Karimov ko'chasi", desc: "Toshkent markazi: Tashkent City, Nest One, Xalqlar do'stligi", max: 4, osm: true, wide: 1 },
   yangi: { label: "Yangi O'zbekiston yo'li", desc: "Kunduzi: Mustaqillik monumenti, tunnel, Olimpiya shaharchasi", max: 4, osm: true, day: true, fly: FLY },
-  qamchiq: { label: 'Qamchiq dovoni', desc: "Tog' yo'li, 2198 m balandlikda: Qizilsoy tunneli, 415 m", max: 4, osm: true, srtm: true, day: true, lights: true, fly: OVER },
+  qamchiq: { label: 'Qamchiq dovoni', desc: "Tog' yo'li, 2198 m balandlikda: dovon tunneli, 415 m", max: 4, osm: true, srtm: true, day: true, lights: true, fly: OVER },
+  bunyodkor: { label: "Bunyodkor shoh ko'chasi", desc: "Yomg'irli kech: Milliy stadion, Cho'ponota ko'prigi, nam yo'l", max: 4, osm: true, wet: true, fly: RAINY },
   tungi: { label: 'Tungi trassa', desc: "Ko'p qavatli uylar orasidagi tor yo'l", max: 2, wide: 0.35 },
 }
 export const LENGTHS = [402.336, TRACK]

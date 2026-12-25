@@ -27,7 +27,7 @@ export function Order() {
   const showToast = useStore((s) => s.showToast)
   const car = useActiveCar()
   const { items, total } = useMemo(() => computePrice(build, car), [build, car])
-  const salon = build.ambient || Object.keys(SALON_ZONES).some((z) => car.zones?.includes(z) && build.salon[z] !== 'stock')
+  const salon = (build.ambient && !car.noCabin) || Object.keys(SALON_ZONES).some((z) => car.zones?.includes(z) && build.salon[z] !== 'stock')
   const shots = useMemo(() => [['home', 'Oldidan'], ['part_rear', 'Orqadan'], ...(salon ? [['interior', 'Salon']] : [])], [salon])
   const [photos, setPhotos] = useState({})
   const [who, setWho] = useState(() => ({ name: '', phone: '', note: '', ...load() }))

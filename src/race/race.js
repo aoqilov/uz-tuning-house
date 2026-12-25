@@ -28,8 +28,9 @@ const records = () => {
     return {}
   }
 }
-const recordKey = (carId, length) => (length === TRACK ? carId : `${carId}@${Math.round(length)}`)
-export const recordOf = (carId, length) => records()[recordKey(carId, length)] ?? null
+// nam yo'lda vaqtlar boshqa: rekordi ham alohida
+const recordKey = (carId, length, wet) => (length === TRACK ? carId : `${carId}@${Math.round(length)}`) + (wet ? '~nam' : '')
+export const recordOf = (carId, length, track) => records()[recordKey(carId, length, TRACKS[track].wet)] ?? null
 
 /* ── Raqib mashinasining ko'rinishi: har safar boshqacha tuning ── */
 
@@ -93,7 +94,7 @@ export const live = {
     return this.racers[0]
   },
   // chizish uchun: ikki qadam orasidagi silliq qiymatlar (view[i].x, v) va g'ildirak burilishi
-  view: Array.from({ length: MAX_PLAYERS }, () => ({ x: 0, v: 0, a: 0, spinF: 0, spinR: 0, pitch: 0, slip: 0, nos: 0 })),
+  view: Array.from({ length: MAX_PLAYERS }, () => ({ x: 0, v: 0, a: 0, spinF: 0, spinR: 0, pitch: 0, slip: 0, nos: 0, aqua: 0, skid: 0, yaw: 0, sway: 0 })),
   listeners: new Set(), // (hodisa, ma'lumot) → HUD va tovush
 }
 const emit = (name, data) => live.listeners.forEach((f) => f(name, data))
@@ -139,6 +140,7 @@ export const useRace = create((set, get) => ({
   setTrack: (track) => {
     set({ track })
     get().setPlayers(Math.min(get().players, TRACKS[track].max))
+    get().reset(get().phase) // quruq yoki nam yo'l: poygachilar shu kartaga moslanadi
   },
   setLength: (length) => {
     set({ length })
@@ -152,13 +154,13 @@ export const useRace = create((set, get) => ({
   // Hamma mashinalar start chizig'iga qaytadi
   reset: (phase) => {
     const me = useStore.getState()
-    const { rivals, length } = get()
-    live.racers = [specOf(me.carId, me.build), ...rivals.map((r) => specOf(r.id, r.store.getState().build))].map((spec) => createRacer(spec, length))
+    const { rivals, length, track } = get()
+    live.racers = [specOf(me.carId, me.build), ...rivals.map((r) => specOf(r.id, r.store.getState().build))].map((spec) => createRacer(spec, length, !!TRACKS[track].wet))
     before = null
     live.t = -COUNTDOWN
     live.acc = 0
     live.input = { ...live.input, shift: false }
-    for (const v of live.view) Object.assign(v, { x: 0, v: 0, a: 0, pitch: 0, slip: 0, nos: 0 })
+    for (const v of live.view) Object.assign(v, { x: 0, v: 0, a: 0, pitch: 0, slip: 0, nos: 0, aqua: 0, skid: 0, yaw: 0, sway: 0 })
     set({ phase, result: null })
   },
   start: () => {
@@ -186,7 +188,7 @@ let before = null
 
 function finishRace() {
   const { you } = live
-  const key = recordKey(useStore.getState().carId, you.track)
+  const key = recordKey(useStore.getState().carId, you.track, you.wet)
   // raqib hali yetib kelmagan bo'lsa — vaqti oxirigacha hisoblab olinadi (fizika aniq, natija o'zgarmaydi)
   const others = live.racers.slice(1).map((r, i) => (r.finish === null ? runOut(r, live.inputs[i + 1], live.t) : r))
   const best = records()[key] ?? null
@@ -211,7 +213,7 @@ export function tick(dt) {
     before ??= snap()
     while (live.acc >= DT) {
       before = snap()
-      const old = { launched: you.launched, finish: you.finish, gears: racers.map((r) => r.gear) }
+      const old = { launched: you.launched, finish: you.finish, gears: racers.map((r) => r.gear), aqua: racers.map((r) => r.aqua > 0) }
       const t0 = live.t
       const mine = live.auto ? { ...live.input, shift: autoShift(you) } : live.input
       racers.forEach((r, i) => step(r, i ? live.inputs[i](r, t0) : mine, t0))
@@ -224,6 +226,7 @@ export function tick(dt) {
         emit('go')
       }
       if (!old.launched && you.launched) emit('start', you.start)
+      racers.forEach((r, i) => r.aqua > 0 && !old.aqua[i] && emit('puddle', i))
       racers.forEach((r, i) => {
         if (r.finish !== null || r.gear <= old.gears[i]) return
         if (i) emit('rivalShift', i)
@@ -250,6 +253,14 @@ export function tick(dt) {
     w.slip += (r.slip - w.slip) * Math.min(1, dt * 10)
     w.nos += ((r.nosOn ? 1 : 0) - w.nos) * Math.min(1, dt * 14)
     w.a = r.a
+    if (!r.wet) return
+    // nam yo'l: sachragan suv sekin bosiladi; shataksiragan mashinaning orqasi chayqaladi, lekin polosasidan chiqmaydi
+    w.aqua = Math.max(r.aqua, w.aqua - dt * 2.6)
+    w.skid += (r.skid - w.skid) * Math.min(1, dt * 9)
+    const loose = Math.min(1, w.skid * (r.spec.drive === 'fwd' ? 0.55 : 1) + r.aqua * 0.5) * Math.min(1, w.v / 6)
+    const s = live.t * 1.9 + i * 2.1
+    w.yaw += (loose * (Math.sin(s * 2.7) * 0.034 + Math.sin(s * 4.3) * 0.014) - w.yaw) * Math.min(1, dt * 6)
+    w.sway += (loose * Math.sin(s * 2.1 + 0.7) * 0.2 - w.sway) * Math.min(1, dt * 3)
   })
 }
 

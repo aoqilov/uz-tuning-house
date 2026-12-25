@@ -219,7 +219,7 @@ function buildStreet(length) {
 }
 
 // Bitta daraxt, balandligi 1: yo'lga (−X) va chiroqqa qaragan tomoni yorug', ichi va orqasi to'q
-function treeGeometry(seed, detail) {
+export function treeGeometry(seed, detail) {
   const r = rng(seed)
   const list = [flat(new THREE.CylinderGeometry(0.012, 0.022, 0.5, 5).translate(0, 0.25, 0))]
   const top = [[0, 0.62, 0, 0.2]]
@@ -303,7 +303,7 @@ function buildWall(s) {
   return { body, ads }
 }
 
-function Wall({ side, x, map, plain }) {
+export function Wall({ side, x, map, plain }) {
   const ref = useRef()
   const geo = useMemo(() => buildWall(side), [side])
   const mat = useMemo(() => basic({ map, vertexColors: true, side: THREE.DoubleSide }), [map])

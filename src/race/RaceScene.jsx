@@ -8,12 +8,14 @@ import { Car } from '../scene/Car'
 import { texture } from '../scene/NightStreet'
 import { CarStore, useActiveCar, useStore } from '../store'
 import { bakeCar } from './bake'
-import { createEngines, raceSfx } from './engine'
+import { createEngines, createRain, raceSfx } from './engine'
 import { live, onRace, tick, useRace } from './race'
-import { RaceLights, SKY, Track, freeTracks } from './Track'
+import { RaceLights, SKY, STEP, Track, freeTracks } from './Track'
 import { Street } from './Street'
 import { DAY, DayLights, Highway } from './Highway'
 import { PASS, Pass, PassLights } from './Pass'
+import { Avenue, RAIN } from './Avenue'
+import { RainClock, RainLights, useRainLayer } from './Rain'
 import { MAX_PLAYERS, TRACKS, laneX } from './tracks'
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -21,7 +23,7 @@ import { MAX_PLAYERS, TRACKS, laneX } from './tracks'
 //  garaj o'rniga qo'yiladi (screen === 'race'). Fizika — sim.js, holat — race.js.
 // ─────────────────────────────────────────────────────────────────────────────
 
-const WORLDS = { yangi: DAY, qamchiq: PASS } // kunduzgi kartalar
+const WORLDS = { yangi: DAY, qamchiq: PASS, bunyodkor: RAIN } // kunduzgi va yomg'irli kartalar
 
 const { damp, lerp, clamp, smoothstep } = THREE.MathUtils
 const _v = new THREE.Vector3()
@@ -31,9 +33,10 @@ const lengthOf = (car) => car.normalize?.length ?? 4.53
 // mashina markazining z koordinatasi: old bamperi startda z = 0 da turadi
 const zOf = (car, x) => lengthOf(car) / 2 + 0.25 - x
 
-// Fizika birinchi navbatda hisoblanadi: qolgan hamma useFrame shu kadrdagi holatni o'qiydi
+// Fizika birinchi navbatda hisoblanadi (−3), keyin mashinalar va kamera (−2), nam yo'ldagi aks (−1), qolgani — odatdagi navbatda:
+// hamma shu kadrdagi holatni o'qiydi, aks bir kadr kechikmaydi
 function Clock() {
-  useFrame((_, dt) => tick(dt))
+  useFrame((_, dt) => tick(dt), -3)
   return null
 }
 
@@ -42,9 +45,10 @@ function Racer({ index, car, x, baked, solid }) {
   const ref = useRef()
   const drive = live.view[index]
   useFrame(() => {
-    ref.current.position.set(x, 0, zOf(car, drive.x))
+    ref.current.position.set(x + drive.sway, 0, zOf(car, drive.x))
+    ref.current.rotation.y = drive.yaw // nam yo'lda shataksiragan mashina chayqaladi
     baked.current[index]?.update(drive)
-  })
+  }, -2)
   useLayoutEffect(() => {
     ref.current.position.set(x, 0, zOf(car, drive.x))
     ref.current.updateMatrixWorld()
@@ -62,7 +66,7 @@ function Racer({ index, car, x, baked, solid }) {
 // 2) shaderlar yashirin holda, hammasi birdaniga yig'iladi — aks holda birinchi kadrda sahifa bir necha soniya qotadi;
 // 3) mashinalar ko'rinadi va "Boshlash" ochiladi.
 const SETTLE = 1.2 // s — rang, disk o'lchami va podveska silliq o'tib bo'lsin (Car.jsx)
-function Warmup({ cars, baked, onSolid }) {
+function Warmup({ cars, baked, wet, onSolid }) {
   const { gl, scene, camera } = useThree()
   const s = useRef({ step: 'load', t: 0 })
   useLayoutEffect(() => {
@@ -70,6 +74,7 @@ function Warmup({ cars, baked, onSolid }) {
     const list = baked.current
     group.visible = false
     s.current = { step: 'load', t: 0 }
+    useRace.getState().setReady(false) // quruq kartadan namga o'tilganda ham mashinalar qayta tayyorlanadi
     return () => {
       s.current.step = 'off'
       group.visible = true
@@ -85,7 +90,7 @@ function Warmup({ cars, baked, onSolid }) {
     if (st.t < SETTLE) return
     st.step = 'compile'
     const group = cars.current
-    for (let i = 0; group.getObjectByName(`racer_${i}`); i++) baked.current[i] = bakeCar(group.getObjectByName(`racer_${i}`)) // massiv o'sha: tozalashda shu ro'yxat o'chiriladi
+    for (let i = 0; group.getObjectByName(`racer_${i}`); i++) baked.current[i] = bakeCar(group.getObjectByName(`racer_${i}`), wet) // massiv o'sha: tozalashda shu ro'yxat o'chiriladi
     // shader varianti chizish joyiga bog'liq: Effects ham oraliq buferga chizadi
     const target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType })
     const was = gl.getRenderTarget()
@@ -264,7 +269,7 @@ function Streaks() {
   )
 }
 
-/* ── Yorug'lik: soya faqat mashinalar atrofida, ular bilan birga yuradi ── */
+/* ── Yorug'lik: soya faqat mashinalar atrofida, ular bilan birga yuradi (yomg'irda keskin soya yo'q) ── */
 
 const UP = new THREE.Vector3(0.1, 1, 0.1).normalize()
 function RaceSun({ car, players, world }) {
@@ -282,6 +287,8 @@ function RaceSun({ car, players, world }) {
     const k = world.roofed(z)
     ref.current.position.copy(target.position).addScaledVector(k > 0.5 ? UP : world.sun, 16)
     ref.current.intensity = k > 0.5 ? 2.6 * (k - 0.5) : world.power * (1 - 2 * k)
+    // chiroqlar tagidan o'tganda kuzov yorishib-qorayadi: tezlik shundan ham seziladi
+    if (world.pulse) ref.current.intensity *= 1 + 0.45 * Math.cos((live.view[0].x / STEP) * Math.PI * 2)
     ref.current.color.set(k > 0.5 ? world.lamp : world.sunColor)
     scene.environmentIntensity = 1 - 0.6 * k
   })
@@ -289,7 +296,7 @@ function RaceSun({ car, players, world }) {
   return (
     <>
       <primitive object={target} />
-      <directionalLight key={half} ref={ref} target={target} color={world ? world.sunColor : '#dfe6ff'} intensity={2.1} castShadow shadow-mapSize={[2048, 2048]} shadow-bias={-0.0004} shadow-normalBias={0.03} shadow-radius={3}>
+      <directionalLight key={`${half}${world?.pulse ? '~nam' : ''}`} ref={ref} target={target} color={world ? world.sunColor : '#dfe6ff'} intensity={2.1} castShadow={!world?.pulse} shadow-mapSize={[2048, 2048]} shadow-bias={-0.0004} shadow-normalBias={0.03} shadow-radius={3}>
         <orthographicCamera attach="shadow-camera" args={[-half, half, 7, -7, 0.5, 26]} />
       </directionalLight>
     </>
@@ -307,7 +314,16 @@ function hoodEnd({ panels, vinylY }) {
 
 function RaceCamera({ car, players, track, length }) {
   const camera = useThree((s) => s.camera)
-  const s = useMemo(() => ({ pos: new THREE.Vector3(), look: new THREE.Vector3(), fov: 45, back: 6, blend: 1, phase: null, orbit: 0, shake: 0, from: new THREE.Vector3(), lookFrom: new THREE.Vector3() }), [])
+  const s = useMemo(() => ({ pos: new THREE.Vector3(), look: new THREE.Vector3(), fov: 45, back: 6, blend: 1, phase: null, orbit: 0, shake: 0, near: 5.8, kick: 0, jolt: 0, from: new THREE.Vector3(), lookFrom: new THREE.Vector3() }), [])
+  const wet = !!TRACKS[track].wet
+  useEffect(
+    () =>
+      onRace((name, q) => {
+        if (name === 'shift') s.kick = 1
+        else if (name === 'puddle' && q === 0) s.jolt = 1
+      }),
+    [s],
+  )
 
   useLayoutEffect(() => {
     const was = { near: camera.near, far: camera.far, fov: camera.fov }
@@ -343,6 +359,7 @@ function RaceCamera({ car, players, track, length }) {
       s.orbit = 0
     }
     let fov = 45
+    let roll = 0
     const pos = _v
     const look = s.look
     const done = live.you?.finish != null
@@ -377,6 +394,9 @@ function RaceCamera({ car, players, track, length }) {
       fov = 44
     } else {
       s.back = damp(s.back, 6.3 + clamp(me.a * 0.09, -0.5, 0.75) + me.nos * 0.7, 3.2, dt)
+      s.near = damp(s.near, 3.45 + L / 2 + clamp(me.a * 0.17, -1, 1.35) + me.nos * 0.9, 3.6, dt)
+      s.kick = Math.max(0, s.kick - dt * 3)
+      s.jolt = Math.max(0, s.jolt - dt * 1.7)
       if (mode === 1) {
         const [hy, hz] = hoodEnd(car)
         pos.set(x, hy + 0.24, z + hz - 0.15)
@@ -386,6 +406,12 @@ function RaceCamera({ car, players, track, length }) {
         pos.set(x + 3.6, 1.1, z - 3.4) // to'siq x + 4 da boshlanadi (tracks.js → walls)
         look.set(-0.5, 0.75, z + 0.4)
         fov = 56 + me.nos * 5
+      } else if (wet) {
+        // yomg'irda kamera pastroq va yaqinroq: gazda orqada qoladi, almashtirishda silkinadi, tezlikda ko'rish burchagi kengayadi
+        const punch = Math.sin(s.kick * Math.PI)
+        pos.set(x - 1.1 + me.sway * 0.45, 1.5 + punch * 0.03, z + s.near + punch * 0.4)
+        look.set(x - 1.4 + me.sway * 0.8, 0.98 - punch * 0.05, z - 7)
+        fov = 49 + clamp(me.v / 72, 0, 1) * 29 + me.nos * 8
       } else {
         pos.set(x - 1.15, 1.95, z + s.back)
         look.set(x - 1.45, 0.95, z - 7)
@@ -397,6 +423,13 @@ function RaceCamera({ car, players, track, length }) {
       s.shake = damp(s.shake, k, 6, dt)
       pos.x += Math.sin(t * 47) * s.shake
       pos.y += Math.sin(t * 61 + 1) * s.shake
+      if (wet && !done) {
+        // yo'l notekisligi tezlik bilan kuchayadi, ko'lmakda kamera silkinadi
+        const bump = clamp(me.v / 75, 0, 1) ** 1.4 * 0.012
+        pos.y += (Math.sin(me.x * 0.83) + Math.sin(me.x * 2.17 + 2) * 0.6) * bump + Math.sin(t * 34) * s.jolt ** 2 * 0.055
+        pos.x += Math.sin(t * 27 + 1) * s.jolt ** 2 * 0.045
+        roll = me.yaw * 0.32 + Math.sin(t * 23) * s.jolt ** 2 * 0.012
+      }
     }
     s.pos.copy(pos)
     if (s.blend < 1) {
@@ -408,6 +441,7 @@ function RaceCamera({ car, players, track, length }) {
     } else {
       camera.position.copy(pos)
       camera.lookAt(look)
+      if (roll) camera.rotateZ(roll)
     }
     s.fov = damp(s.fov, fov, 4, dt)
     // tor oynada ikkala mashina ham sig'sin
@@ -416,27 +450,32 @@ function RaceCamera({ car, players, track, length }) {
       camera.fov = f
       camera.updateProjectionMatrix()
     }
-  })
+  }, -2)
   return null
 }
 
 /* ── Tovush ── */
 
-function RaceAudio() {
+function RaceAudio({ wet }) {
   const engines = useMemo(createEngines, [])
+  const rain = useMemo(createRain, [])
   useEffect(() => {
     const off = onRace((name, data) => {
       if (name === 'beep' || name === 'go') raceSfx(name)
       else if (name === 'shift') raceSfx(data === 'zor' ? 'perfect' : 'shift')
       else if (name === 'result') raceSfx(data ? 'win' : 'lose')
+      else if (name === 'puddle' && data === 0) raceSfx('puddle')
     })
     return () => {
       off()
       engines.stop()
+      rain.stop()
     }
-  }, [engines])
+  }, [engines, rain])
   useFrame(() => {
     const { phase } = useRace.getState()
+    const me = live.view[0]
+    rain.update(wet && { v: phase === 'map' ? 0 : me.v, skid: me.skid, inside: useRace.getState().camera === 1 }, phase === 'map' ? 0.5 : phase === 'run' || phase === 'count' ? 1 : 0.65)
     live.racers.forEach((r, i) => {
       const gap = Math.abs(live.view[0].x - live.view[i].x)
       const gas = r.finish !== null ? 0.1 : i ? (r.launched ? 1 : r.rpm > r.spec.idle * 1.5 ? 0.6 : 0.1) : live.input.gas ? 1 : 0.08
@@ -474,13 +513,18 @@ function Reveal({ children }) {
   return <group ref={ref}>{children}</group>
 }
 
+function RainRig({ players }) {
+  useRainLayer()
+  return <RainClock players={players} />
+}
+
 export function RaceScene() {
   const car = useActiveCar()
   const rivals = useRace((s) => s.rivals)
   const track = useRace((s) => s.track)
   const length = useRace((s) => s.length)
   const onMap = useRace((s) => s.phase === 'map')
-  const { max, day, lights = !day } = TRACKS[track]
+  const { max, day, wet, lights = !day } = TRACKS[track]
   const world = WORLDS[track]
   const players = rivals.length + 1
   // raqibda ochiladigan eshik va tiniq salon kerak emas: ancha tez yuklanadi va yengil chiziladi
@@ -506,12 +550,12 @@ export function RaceScene() {
   useLayoutEffect(() => rivals.forEach(({ store }) => store.setState({ lights, daylight: !!day })), [rivals, day, lights])
   useLayoutEffect(() => {
     const was = useStore.getState().lights
-    useStore.setState({ lights, daylight: !!day })
+    useStore.setState({ lights, daylight: !!day, wet: !!wet })
     return () => {
-      useStore.setState({ lights: was, daylight: false })
+      useStore.setState({ lights: was, daylight: false, wet: false })
       scene.environmentRotation.set(0, 0, 0)
     }
-  }, [scene, day, lights])
+  }, [scene, day, wet, lights])
 
   return (
     <>
@@ -520,12 +564,14 @@ export function RaceScene() {
       <Clock />
       {track === 'yangi' && <DayLights />}
       {track === 'qamchiq' && <PassLights />}
-      {!day && <RaceLights />}
+      {wet && <RainLights />}
+      {!day && !wet && <RaceLights />}
       <Suspense fallback={null}>
         <Reveal key={track}>
           {track === 'karimov' && <Street length={length} players={shown} />}
           {track === 'yangi' && <Highway length={length} players={shown} />}
           {track === 'qamchiq' && <Pass length={length} players={shown} />}
+          {track === 'bunyodkor' && <Avenue length={length} players={shown} />}
           {track === 'tungi' && <Track length={length} />}
         </Reveal>
       </Suspense>
@@ -540,13 +586,14 @@ export function RaceScene() {
               </CarStore.Provider>
             ))}
           </group>
-          <Smoke cars={all} />
-          <Warmup key={key} cars={cars} baked={baked} onSolid={setSolid} />
+          {!wet && <Smoke cars={all} />}
+          <Warmup key={`${key}${wet ? '~nam' : ''}`} cars={cars} baked={baked} wet={!!wet} onSolid={setSolid} />
         </Suspense>
       )}
       <Streaks />
       <RaceCamera car={car} players={Math.max(2, players)} track={track} length={length} />
-      <RaceAudio />
+      {wet && <RainRig players={players} />}
+      <RaceAudio wet={!!wet} />
     </>
   )
 }

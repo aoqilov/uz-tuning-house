@@ -1,10 +1,12 @@
 // Poyga fizikasini tekshiradi: npm run race:check
 //  1) zavod holatidagi tezlanish haqiqiy sinov raqamlariga mosmi (specs.js → real, farq 3% dan oshmasin)
 //  2) har bir kuchaytirish va ularning hammasi birga mashinani haqiqatan tezlashtiradimi
+//  3) avtomat quti: gaz yashil chiroqqacha bosib turilsa ham 1-uzatmada tezlashadi, raqib ham joyida almashtirmaydi
+//  4) nam yo'l (yomg'irli karta): quruqdan sekin, gazni o'ynatgan bosib turgandan tez, raqiblar mahoratiga qarab tezlashadi
 import { POWER, STOCK_POWER, powerIds, powerLabel } from '../src/race/power.js'
-import { KNOWN, kindOf, specOf } from '../src/race/specs.js'
+import { KNOWN, LEVELS, kindOf, specOf } from '../src/race/specs.js'
 import { bestGears, gearSpeeds, packGears, pull, readGears, rules } from '../src/race/gears.js'
-import { DT, PERFECT, createRacer, grip, measure, step } from '../src/race/sim.js'
+import { DT, PERFECT, aiInput, aiPlan, autoShift, createRacer, grip, measure, rpmAt, step } from '../src/race/sim.js'
 
 let bad = 0
 const n = (v, d = 2) => (v == null ? '—' : v.toFixed(d))
@@ -15,16 +17,25 @@ function withNos(spec) {
   for (let t = 0; r.finish === null; t += DT) step(r, { gas: true, shift: r.rpm >= ((PERFECT[0] + PERFECT[1]) / 2) * spec.redline, nos: r.v > 60 / 3.6 }, t)
   return r.finish
 }
+// shu tezlikka necha soniyada yetadi (a'lo haydalganda, 4 km yo'lakda: 1000 m da yetib bo'lmaydigan tezliklar ham bor)
+function reach(spec, kmh) {
+  const r = createRacer(spec, 4000)
+  r.rpm = (spec.launch[0] + spec.launch[1]) / 2
+  let t = 0
+  for (; r.v * 3.6 < kmh && t < 90; t += DT) step(r, { gas: true, shift: r.rpm >= ((PERFECT[0] + PERFECT[1]) / 2) * spec.redline, nos: false }, t)
+  return t
+}
 for (const id of KNOWN) {
   const spec = specOf(id)
   const m = measure(spec)
   console.log(`\n${id} (${spec.kind}, ${spec.hp} o.k.): 0–100 ${n(m.t100)} s, 402 m ${n(m.t402)} s, 1000 m ${n(m.t1000)} s, marrada ${n(m.trap, 0)} km/soat`)
   if (!spec.real) (bad++, console.log("  XATO: real raqamlari yo'q"))
-  for (const [k, want] of Object.entries(spec.real ?? {})) {
-    const d = (m[k] / want - 1) * 100
+  const { speeds = [], ...times } = spec.real ?? {}
+  for (const [k, want, got] of [...Object.entries(times).map(([k, v]) => [k, v, m[k]]), ...speeds.map(([v, t]) => [`0–${n(v, 0)} km/soat`, t, reach(spec, v)])]) {
+    const d = (got / want - 1) * 100
     const ok = Math.abs(d) <= 3
     if (!ok) bad++
-    console.log(`  ${ok ? 'mos ' : 'XATO'} ${k}: hisobda ${n(m[k])}, haqiqiy ${n(want)} (${d > 0 ? '+' : ''}${n(d, 1)}%)`)
+    console.log(`  ${ok ? 'mos ' : 'XATO'} ${k}: hisobda ${n(got)}, haqiqiy ${n(want)} (${d > 0 ? '+' : ''}${n(d, 1)}%)`)
   }
   const kind = kindOf(id)
   const base = withNos(spec)
@@ -68,5 +79,78 @@ for (const id of KNOWN) {
       console.log(`  Uzatmalar ${st.padEnd(5)} ${gearSpeeds(own).map((v) => n(v, 0)).join(' ')} km/soat: 0–100 ${n(a.t100)} → ${n(b.t100)} s, 1000 m ${n(a.t1000)} → ${n(b.t1000)} s`)
     }
 }
+
+/* ── Avtomat quti ── */
+console.log('\nAvtomat quti (gaz yashil chiroqqacha bosib turilgan)')
+for (const id of KNOWN)
+  for (const st of ['stock', 's2'])
+    for (const wet of [false, true]) {
+      const spec = specOf(id, { power: Object.fromEntries(Object.keys(POWER).map((p) => [p, st])) })
+      // 2-uzatmaga o'tish payti g'ildirak aylanishi (shataksirash bilan) qizil chiziqning qancha qismi: rejadagidan (want) past bo'lmasin
+      const drive = (input, want) => {
+        const r = createRacer(spec, undefined, wet)
+        let first = null
+        for (let t = -3.6; r.finish === null && t < 120; t += DT) {
+          const wheel = (rpmAt(spec, r.gear, r.v) * (1 + 0.45 * r.skid)) / spec.redline
+          const was = r.gear
+          step(r, input(r, t), t)
+          if (first === null && r.gear > was) first = wheel
+        }
+        return { first, want, finish: r.finish, early: spec.gears.length > 1 && !(first > want - 0.03) }
+      }
+      const auto = drive((r) => ({ gas: true, shift: autoShift(r) }), 0.9)
+      // raqib: har bir mahorat, omadining chekkalari bilan
+      const rivals = Object.values(LEVELS).flatMap((level) => [0, 0.5, 1].map((luck) => {
+        const plan = aiPlan(spec, level, () => luck)
+        return drive((r, t) => aiInput(plan, r, t), plan.shift[0])
+      }))
+      const wrong = []
+      if (auto.finish === null) wrong.push('marraga yetmadi')
+      if (auto.early) wrong.push(`avtomat 1-uzatmadan erta chiqdi (${n(auto.first * 100, 0)}%)`)
+      for (const r of rivals.filter((r) => r.early)) wrong.push(`raqib 1-uzatmadan erta chiqdi (${n(r.first * 100, 0)}%, rejada ${n(r.want * 100, 0)}%)`)
+      bad += wrong.length
+      console.log(`  ${`${id} ${st}${wet ? ' nam' : ''}`.padEnd(22)} 1000 m ${n(auto.finish)} s${auto.first === null ? '' : `, 2-uzatmaga qizil chiziqning ${n(auto.first * 100, 0)}% ida o'tadi`}${wrong.length ? `  XATO: ${wrong.join('; ')}` : ''}`)
+    }
+
+/* ── Nam yo'l ── */
+function onWet(spec, gas) {
+  const r = createRacer(spec, undefined, true)
+  r.rpm = (spec.launch[0] + spec.launch[1]) / 2
+  for (let t = 0; r.finish === null && t < 120; t += DT) step(r, { gas: gas(r, t), shift: r.rpm >= ((PERFECT[0] + PERFECT[1]) / 2) * spec.redline, nos: false }, t)
+  return r
+}
+// odam: shataksirashni 0,2 s kechikib sezadi, gazni 0,15 s ga qo'yib yuboradi, keyin kamida 0,25 s bosib turadi
+const human = () => {
+  const seen = []
+  let [off, free] = [-1, 0]
+  return (r, t) => {
+    seen.push(r.skid)
+    if (t < off) return false
+    if (seen[Math.max(0, seen.length - Math.round(0.2 / DT))] <= 0.45 || t <= free) return true
+    off = t + 0.15
+    free = off + 0.25
+    return false
+  }
+}
+console.log("\nNam yo'l (yomg'irli karta)")
+for (const id of KNOWN)
+  for (const st of ['stock', 's2']) {
+    const spec = specOf(id, { power: Object.fromEntries(Object.keys(POWER).map((p) => [p, st])) })
+    const [dry, held, again, soft] = [measure(spec), onWet(spec, () => true), onWet(spec, () => true), onWet(spec, human())]
+    // raqiblar: o'rtacha omad bilan, har bir mahoratda
+    const rivals = Object.values(LEVELS).map((level) => {
+      const [r, plan] = [createRacer(spec, undefined, true), aiPlan(spec, level, () => 0.5)]
+      for (let t = -3; r.finish === null && t < 120; t += DT) step(r, aiInput(plan, r, t), t)
+      return r.finish
+    })
+    const wrong = []
+    if (!(held.t100 > dry.t100 && soft.t100 > dry.t100)) wrong.push("quruqdan sekin bo'lishi kerak")
+    if (!(soft.finish < held.finish && soft.t100 < held.t100)) wrong.push("gazni o'ynatish foyda bermadi")
+    if (held.finish !== again.finish) wrong.push('bir xil boshqaruvda natija har xil')
+    if (!(rivals[0] > rivals[1] && rivals[1] > rivals[2])) wrong.push('mahoratli raqib tezroq emas')
+    bad += wrong.length
+    console.log(`  ${`${id} ${st}`.padEnd(16)} 0–100: quruq ${n(dry.t100)}, bosib turib ${n(held.t100)}, gazni o'ynatib ${n(soft.t100)} s · 1000 m: ${n(held.finish)} → ${n(soft.finish)} s · raqiblar ${rivals.map((v) => n(v)).join(' / ')}${wrong.length ? `  XATO: ${wrong.join('; ')}` : ''}`)
+  }
+
 console.log(bad ? `\n${bad} ta xato` : "\nHammasi mos: 0 xato")
 process.exit(bad ? 1 : 0)

@@ -150,6 +150,63 @@ export function createEngines() {
   }
 }
 
+/* ── Yomg'ir ── shitirlash doim eshitiladi; tezlikda nam balon shovqini va shamol uni bosib ketadi ── */
+
+class Rain {
+  constructor({ ctx, out }) {
+    this.ctx = ctx
+    this.src = ctx.createBufferSource()
+    this.src.buffer = noiseBuffer(ctx)
+    this.src.loop = true
+    this.out = ctx.createGain()
+    this.out.gain.value = 0
+    this.out.connect(out)
+    const band = (type, f, q) => {
+      const [b, g] = [ctx.createBiquadFilter(), ctx.createGain()]
+      b.type = type
+      b.frequency.value = f
+      b.Q.value = q
+      g.gain.value = 0
+      this.src.connect(b).connect(g).connect(this.out)
+      return { f: b.frequency, gain: g.gain }
+    }
+    this.fall = band('highpass', 3400, 0.4) // yerga urilayotgan tomchilar
+    this.roof = band('bandpass', 760, 0.7) // tomga urilishi
+    this.tyre = band('bandpass', 2300, 0.45) // nam balon "shshsh"
+    this.wash = band('lowpass', 420, 0.6) // qanot ostiga urilgan suv
+    this.src.start()
+  }
+  set({ v, skid, inside }, volume) {
+    const t = this.ctx.currentTime
+    const to = (p, x, k = 0.08) => p.setTargetAtTime(x, t, k)
+    const k = Math.min(1, v / 60)
+    to(this.out.gain, volume, 0.15)
+    to(this.fall.gain, 0.055 + 0.03 * k)
+    to(this.roof.gain, (inside ? 0.12 : 0.05) + 0.1 * k)
+    to(this.tyre.gain, 0.42 * k ** 1.25 + skid * 0.12)
+    to(this.tyre.f, 1700 + v * 34 + skid * 700)
+    to(this.wash.gain, 0.5 * k ** 1.6 + skid * 0.16)
+  }
+  stop() {
+    this.out.gain.setTargetAtTime(0, this.ctx.currentTime, 0.12)
+    setTimeout(() => (this.src.stop(), this.out.disconnect()), 700)
+  }
+}
+export function createRain() {
+  let rain = null
+  const stop = () => (rain?.stop(), (rain = null))
+  return {
+    /** s — { v m/s, skid, inside } yoki false: yomg'ir yo'q */
+    update(s, volume) {
+      const bus = s && sfxBus()
+      if (!bus) return stop()
+      rain ??= new Rain(bus)
+      rain.set(s, volume)
+    },
+    stop,
+  }
+}
+
 /* ── Bir martalik tovushlar ── */
 
 const FX = {
@@ -164,6 +221,11 @@ const FX = {
     noise(c, o, t, { d: 0.09, peak: 0.9, type: 'lowpass', f: 1500, f2: 200, q: 1 })
     tone(c, o, t, { f: 160, f2: 45, d: 0.16, peak: 0.6 })
     tone(c, o, t + 0.03, { type: 'triangle', f: 1320, f2: 1760, d: 0.14, peak: 0.12 })
+  },
+  // ko'lmakka kirish: past "guv" va keng sachrash
+  puddle: (c, o, t) => {
+    noise(c, o, t, { d: 0.5, peak: 0.9, type: 'lowpass', f: 1300, f2: 240, q: 0.7 })
+    noise(c, o, t + 0.02, { d: 0.7, peak: 0.42, type: 'highpass', f: 1800, f2: 3600, q: 0.5 })
   },
   win: (c, o, t) => [523, 659, 784, 1047].forEach((f, i) => tone(c, o, t + i * 0.12, { type: 'sawtooth', f, d: i === 3 ? 0.7 : 0.16, peak: 0.16, cut: [3600, 900] })),
   lose: (c, o, t) => [392, 330, 262].forEach((f, i) => tone(c, o, t + i * 0.18, { type: 'sawtooth', f, d: i === 2 ? 0.7 : 0.2, peak: 0.14, cut: [1800, 400] })),

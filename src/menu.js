@@ -138,7 +138,7 @@ const specialShop = (car, b) => [
     options: [{ id: 'off', label: "O'chiq", price: 0, patch: { neon: false } }, ...palette(NEON_COLORS, 1_600_000, (neonColor) => ({ neon: true, neonColor }))],
     value: b.neon ? b.neonColor : 'off',
   },
-  {
+  !car.noCabin && {
     id: 'tint', label: 'Oyna tonirovkasi', icon: 'tint', view: 'tint', sound: 'soft',
     options: [0, 15, 35, 50, 70, 85, 95].map((v) => ({
       id: String(v), label: v ? `${v}%` : 'Zavod oynasi', price: v ? 900_000 : 0, swatch: `rgb(${[1, 1.05, 1.1].map((k) => Math.round(200 * (1 - v / 100) * k + 8)).join()})`,
@@ -147,7 +147,7 @@ const specialShop = (car, b) => [
     value: String(Math.round(b.tint * 100)),
   },
   { id: 'plate', label: 'Davlat raqami', icon: 'plate', view: 'plate', sound: 'wrench', panel: 'plate' },
-]
+].filter(Boolean)
 
 function interiorShop(car, b) {
   const zones = car.zones ?? []
@@ -270,9 +270,9 @@ export const buildMenu = (car, b) => [
   { id: 'body', label: 'Kuzov', icon: 'body', view: 'home', items: bodyShop(car, b) },
   { id: 'paint', label: "Bo'yoq", icon: 'paint', view: 'paint', items: paintShop(car, b) },
   { id: 'special', label: 'Maxsus', icon: 'neon', view: 'neon', items: specialShop(car, b) },
-  { id: 'interior', label: 'Salon', icon: 'seats', view: 'tint', items: interiorShop(car, b) },
+  !car.noCabin && { id: 'interior', label: 'Salon', icon: 'seats', view: 'tint', items: interiorShop(car, b) },
   { id: 'power', label: 'Kuchaytirish', icon: 'power', view: 'part_hood', items: powerShop(car, b) },
-]
+].filter(Boolean)
 
 // Yo'l bo'yicha: { title, items, at } — ochilgan do'kon va lentada turgan band
 export function locate(menu, shop, item) {

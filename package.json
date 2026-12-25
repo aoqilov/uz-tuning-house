@@ -22,6 +22,10 @@
     "zeekr": "node tools/blender/run.mjs make_zeekr.py -- models/zeekr-001/Zeekr001_2024_Low.fbx models/zeekr-001/zeekr-001-raw.glb && npm run car:add -- models/zeekr-001/zeekr-001-raw.glb --id zeekr-001 --uzunlik 4.97 --qayta",
     "nexia": "node tools/nexia.mjs && npm run car:add -- models/nexia-2/nexia-2-raw.glb --id nexia-2 --uzunlik 4.492 --qayta",
     "leapmotor": "node tools/leapmotor.mjs && npm run car:add -- models/leapmotor-c10/leapmotor-c10-raw.glb --id leapmotor-c10 --uzunlik 4.739 --qayta",
+    "k5": "node tools/k5.mjs && npm run car:add -- models/kia-k5/kia-k5-raw.glb --id kia-k5 --uzunlik 4.905 --qayta",
+    "skyline": "node tools/skyline.mjs && npm run car:add -- models/skyline-r34/skyline-r34-raw.glb --id skyline-r34 --uzunlik 4.6 --qayta",
+    "rx7": "node tools/rx7.mjs && npm run car:add -- models/rx7-fd/rx7-fd-raw.glb --id rx7-fd --uzunlik 4.285 --qayta",
+    "supra": "node tools/supra.mjs && npm run car:add -- models/supra-a80/supra-a80-raw.glb --id supra-a80 --uzunlik 4.515 --qayta",
     "model:inspect": "node tools/model/inspect.mjs",
     "part:add": "node tools/model/add-part.mjs",
     "part:fit": "node tools/model/add-part.mjs fit",
@@ -32,6 +36,7 @@
     "kocha": "node tools/kocha.mjs",
     "magistral": "node tools/magistral.mjs",
     "qamchiq": "node tools/qamchiq.mjs",
+    "bunyodkor": "node tools/bunyodkor.mjs",
     "usta": "node tools/usta.mjs"
   },
   "dependencies": {

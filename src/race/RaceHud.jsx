@@ -40,7 +40,7 @@ const arc = (r, a, b) => {
   return `M${x0} ${y0}A${r} ${r} 0 ${b - a > 180 ? 1 : 0} 1 ${x1} ${y1}`
 }
 
-function Tacho({ spec }) {
+function Tacho({ spec, wet }) {
   const max = Math.ceil((spec.redline * 1.06) / 1000) * 1000
   const deg = (rpm) => A0 + (rpm / max) * SWEEP
   const needle = useRef()
@@ -48,6 +48,7 @@ function Tacho({ spec }) {
   const speed = useRef()
   const lamp = useRef()
   const nos = useRef()
+  const grip = useRef()
   const box = useRef()
   const single = spec.gears.length === 1
   const big = max > 12000 ? 2000 : 1000
@@ -64,6 +65,11 @@ function Tacho({ spec }) {
     const go = r.launched && r.finish === null && !last && !r.cut
     lamp.current.className = go && k > PERFECT[1] ? 'red' : go && k >= PERFECT[0] ? 'on' : go && k >= PERFECT[0] - 0.07 ? 'soon' : ''
     nos.current.style.transform = `scaleX(${r.nos})`
+    if (grip.current) {
+      const k = 1 - Math.min(1, Math.max(live.view[0].skid, r.aqua > 0 ? 0.9 : 0))
+      grip.current.style.transform = `scaleX(${k})`
+      grip.current.className = k < 0.55 ? 'bad' : k < 0.85 ? 'mid' : ''
+    }
     box.current.classList.toggle('staged', !r.launched)
     box.current.classList.toggle('nos-on', r.nosOn)
   })
@@ -97,6 +103,7 @@ function Tacho({ spec }) {
         <div className="rc-speed"><b ref={speed}>0</b><small>km/soat</small></div>
       </div>
       <div className="rc-nos"><span>NITRO</span><div><i ref={nos} /></div></div>
+      {wet && <div className="rc-nos rc-grip"><span>YOPISHISH</span><div><i ref={grip} /></div></div>}
     </div>
   )
 }
@@ -236,12 +243,12 @@ function Setup({ car }) {
   const home = useHome()
   const spec = specOf(car.id)
   const single = spec.gears.length === 1
-  const best = recordOf(car.id, s.length)
+  const best = recordOf(car.id, s.length, s.track)
   const rival = s.rivals[0]
   const extra = s.rivals.slice(1)
   const pick = (id) => (play('option'), s.setRival(id))
   const build = useStore((st) => st.build)
-  const me = statsOf(car.id, build)
+  const me = statsOf(car.id, build, !!TRACKS[s.track].wet)
   return (
     <div className="rc-setup">
       <header>
@@ -373,6 +380,7 @@ export function RaceHud() {
   const phase = useRace((s) => s.phase)
   const rivals = useRace((s) => s.rivals)
   const auto = useRace((s) => s.auto)
+  const wet = useRace((s) => !!TRACKS[s.track].wet)
   const car = useActiveCar()
   const spec = specOf(car.id)
   const names = [car.name, ...rivals.map((r) => nameOf(r.id))]
@@ -419,10 +427,10 @@ export function RaceHud() {
           {phase === 'count' && (
             <div className="rc-tip">
               <b>↑ ni bosib, strelkani yashil zonada ushlang</b>
-              <small>Yashil chiroqda ham gazni qo'yib yubormang</small>
+              <small>{wet ? "Yo'l ho'l: g'ildirak shataksirasa, gazni bir lahza qo'yib, yana bosing" : "Yashil chiroqda ham gazni qo'yib yubormang"}</small>
             </div>
           )}
-          <Tacho spec={live.you?.spec ?? spec} />
+          <Tacho spec={live.you?.spec ?? spec} wet={wet} />
           <Keys single={spec.gears.length === 1} auto={auto} />
         </>
       )}

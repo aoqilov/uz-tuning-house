@@ -12,6 +12,7 @@ import { MallPodium } from './CityMall'
 import { Garage, TurntableRing } from './Garage'
 import { street, StreetPodium, StreetYaw } from './NightStreet'
 import { INNER_LAYER } from './optimize'
+import { RainLens } from './RainLens'
 
 // Drag poyga — faqat kirilganda yuklanadi
 const RaceScene = lazy(() => import('../race/RaceScene').then((m) => ({ default: m.RaceScene })))
@@ -102,12 +103,14 @@ function Effects({ race }) {
   const inside = useInside()
   const quality = useStore((s) => s.quality)
   const daylight = useStore((s) => s.daylight)
+  const wet = useStore((s) => s.wet) && quality !== 'past'
   const { ao, msaa } = QUALITY[quality]
   // poygada AO kerak emas (hammasi harakatda) — kadr tezligi muhimroq.
   // key shart: bitta composer ichida AO olib tashlansa, u eski kadrda qotib qoladi
   if (race)
     return (
-      <EffectComposer key={`race-${quality}`} multisampling={msaa}>
+      <EffectComposer key={`race-${quality}-${wet}`} multisampling={msaa}>
+        {wet && <RainLens />}
         <Bloom mipmapBlur luminanceThreshold={1} intensity={0.7} />
         <ToneMapping mode={ToneMappingMode.NEUTRAL} />
         <Vignette offset={0.25} darkness={daylight ? 0.3 : 0.62} />
