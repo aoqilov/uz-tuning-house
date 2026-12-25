@@ -2,20 +2,23 @@ import { create } from 'zustand'
 import { CARS, DEFAULT_BUILD, FINISHES, NEON_COLORS, PAINTS, RIMS, RIM_MODELS, VINYLS } from '../data'
 import { partsFor } from '../parts'
 import { activeCar, useStore } from '../store'
-import { LEVELS, MATCH, specOf } from './specs'
-import { DT, aiInput, aiPlan, autoShift, createRacer, runOut, step } from './sim'
+import { randomPower, stageCount } from './power'
+import { LEVELS, MATCH, kindOf, specOf } from './specs'
+import { DT, TRACK, aiInput, aiPlan, autoShift, createRacer, runOut, step } from './sim'
+import { MAX_PLAYERS, TRACKS } from './tracks'
 
 // ─────────────────────────────────────────────────────────────────────────────
 //  Poyga holati.
 //    useRace — React uchun (bosqich, raqib, natija): kam o'zgaradi
 //    live    — har kadrda o'zgaradigan jonli holat (fizika, vaqt, boshqaruv): React'siz o'qiladi
-//  Bosqichlar: setup (raqib tanlash) → count (3-2-1) → run → result
+//  Bosqichlar: map (karta tanlash) → setup (raqib tanlash) → count (3-2-1) → run → result
 //
-//  Onlayn uchun: raqibning kirishi faqat live.rivalInput(r, t) orqali olinadi. Hozir u — kompyuter rejasi.
+//  2–4 mashina: racers[0] — siz, qolganlari — raqiblar.
+//  Onlayn uchun: har bir raqibning kirishi faqat live.inputs[i](r, t) orqali olinadi. Hozir u — kompyuter rejasi.
 // ─────────────────────────────────────────────────────────────────────────────
 
 export const COUNTDOWN = 3.6 // s, yashil chiroqgacha
-const KEY = 'uz-poyga-rekord'
+const KEY = 'uz-poyga-rekord-2' // fizika o'zgarsa raqam oshiriladi: eski vaqtlar bilan solishtirib bo'lmaydi
 export const READY_CARS = CARS.filter((c) => c.url)
 
 const records = () => {
@@ -25,7 +28,8 @@ const records = () => {
     return {}
   }
 }
-export const recordOf = (carId) => records()[carId] ?? null
+const recordKey = (carId, length) => (length === TRACK ? carId : `${carId}@${Math.round(length)}`)
+export const recordOf = (carId, length) => records()[recordKey(carId, length)] ?? null
 
 /* ── Raqib mashinasining ko'rinishi: har safar boshqacha tuning ── */
 
@@ -33,7 +37,7 @@ const any = (list) => list[Math.floor(Math.random() * list.length)]
 const chance = (p) => Math.random() < p
 const LETTERS = 'ABCDEFGHJKLMNOPRSTUVXYZ'
 
-function rivalBuild(car, avoid) {
+function rivalBuild(car, avoid, stages) {
   const parts = { ...DEFAULT_BUILD.parts }
   for (const slot of ['front', 'skirts', 'rear', 'spoiler']) {
     const list = partsFor(car, slot)
@@ -51,6 +55,7 @@ function rivalBuild(car, avoid) {
     drop: any([0, 2, 3, 4]),
     neon: chance(0.5),
     neonColor: any(NEON_COLORS).hex,
+    power: randomPower(kindOf(car.id), stages),
     plateRegion: any(['01', '10', '30', '40', '60', '80']),
     plateText: any([...LETTERS]) + String(100 + Math.floor(Math.random() * 900)) + any([...LETTERS]) + any([...LETTERS]),
   }
@@ -58,22 +63,37 @@ function rivalBuild(car, avoid) {
 
 // Raqibning o'z do'koni: Car.jsx uni CarStore orqali oladi. inst — model faylining ikkinchi nusxasi
 // (URL oxiridagi #... tarmoqqa bormaydi, lekin alohida sahna bo'lib o'qiladi: ikkita bir xil mashina ham poyga qila oladi)
-function rivalStore(carId) {
+function rivalStore(carId, i) {
   const me = useStore.getState()
   const car = CARS.find((c) => c.id === carId)
   const mine = me.build.paint === 'stock' ? activeCar(me).defaultPaint : me.build.paint
-  const build = rivalBuild(car, mine)
-  return create(() => ({ carId, build, lights: true, doors: {}, shop: [], screen: 'race', inst: '#raqib' }))
+  // raqib ham siznikidek ko'p qism bilan kuchaytirilgan: tuning qilgan sari raqib ham kuchayadi
+  const build = rivalBuild(car, mine, stageCount(me.build.power, kindOf(me.carId)))
+  return create(() => ({ carId, build, lights: true, doors: {}, shop: [], screen: 'race', inst: `#raqib${i}` }))
+}
+const newRival = (id, i) => ({ id, store: rivalStore(id, i) })
+// Raqiblar ro'yxatini kerakli songacha to'ldiradi: iloji bo'lsa takrorlanmagan mashinalar bilan
+function fill(list, players) {
+  const out = list.slice(0, players - 1)
+  while (out.length < players - 1) {
+    const used = new Set([useStore.getState().carId, ...out.map((r) => r.id)])
+    const free = READY_CARS.filter((c) => !used.has(c.id))
+    out.push(newRival(any(free.length ? free : READY_CARS).id, out.length + 1))
+  }
+  return out
 }
 
 /* ── Jonli holat ── */
 
 const noInput = () => ({ gas: false, shift: false, nos: false })
 export const live = {
-  t: -COUNTDOWN, acc: 0, you: null, rival: null, input: noInput(), auto: false,
-  rivalInput: () => noInput(),
+  t: -COUNTDOWN, acc: 0, racers: [], input: noInput(), auto: false,
+  inputs: [], // inputs[i](r, t) — i-raqibning kirishi (0 — siz, bo'sh)
+  get you() {
+    return this.racers[0]
+  },
   // chizish uchun: ikki qadam orasidagi silliq qiymatlar (view[i].x, v) va g'ildirak burilishi
-  view: [0, 1].map(() => ({ x: 0, v: 0, a: 0, spinF: 0, spinR: 0, pitch: 0, slip: 0, nos: 0 })),
+  view: Array.from({ length: MAX_PLAYERS }, () => ({ x: 0, v: 0, a: 0, spinF: 0, spinR: 0, pitch: 0, slip: 0, nos: 0 })),
   listeners: new Set(), // (hodisa, ma'lumot) → HUD va tovush
 }
 const emit = (name, data) => live.listeners.forEach((f) => f(name, data))
@@ -87,22 +107,41 @@ const firstRival = () => {
   return MATCH[id] ?? id
 }
 
+/** Mashinalar startda turgan bosqichlar: fizika hisoblanmaydi */
+export const idle = (phase) => phase === 'map' || phase === 'setup'
+
 export const useRace = create((set, get) => ({
-  phase: 'setup',
-  ready: false, // ikkala mashina ham yuklandi
-  rivalId: null,
-  rival: null, // raqib do'koni (zustand)
+  phase: 'map',
+  resume: false, // kuchaytirish do'konidan qaytganda karta qayta so'ralmaydi
+  ready: false, // hamma mashinalar yuklandi
+  laid: false, // karta (trassa) chizishga tayyor
+  track: 'karimov', // tracks.js → TRACKS
+  length: TRACK, // m
+  players: 2, // siz bilan birga nechta mashina
+  rivals: [], // [{ id, store }] — store: raqib do'koni (zustand)
   level: 'orta',
   auto: false,
   camera: 0,
   result: null,
 
   enter: () => {
+    set((s) => ({ phase: s.resume ? 'setup' : 'map' })) // resume bu yerda o'chirilmaydi: StrictMode enter() ni ikki marta chaqiradi
     get().setRival(firstRival())
-    get().reset('setup')
   },
-  setRival: (rivalId) => {
-    set({ rivalId, rival: rivalStore(rivalId), ready: false })
+  // birinchi raqibni siz tanlaysiz, qolganlari tasodifiy
+  setRival: (id) => get().setRivals([newRival(id, 1), ...get().rivals.slice(1)]),
+  shuffle: () => get().setRivals([newRival(get().rivals[0].id, 1)]),
+  setPlayers: (players) => players !== get().players && (set({ players }), get().setRivals(get().rivals)),
+  setRivals: (list) => {
+    set((s) => ({ rivals: fill(list, s.players), ready: false }))
+    get().reset(idle(get().phase) ? get().phase : 'setup')
+  },
+  setTrack: (track) => {
+    set({ track })
+    get().setPlayers(Math.min(get().players, TRACKS[track].max))
+  },
+  setLength: (length) => {
+    set({ length })
     get().reset('setup')
   },
   setReady: (ready) => set({ ready }),
@@ -110,10 +149,12 @@ export const useRace = create((set, get) => ({
   setAuto: (auto) => set({ auto }),
   nextCamera: () => set((s) => ({ camera: (s.camera + 1) % 3 })),
 
-  // Ikkala mashina start chizig'iga qaytadi
+  // Hamma mashinalar start chizig'iga qaytadi
   reset: (phase) => {
-    live.you = createRacer(specOf(useStore.getState().carId))
-    live.rival = createRacer(specOf(get().rivalId))
+    const me = useStore.getState()
+    const { rivals, length } = get()
+    live.racers = [specOf(me.carId, me.build), ...rivals.map((r) => specOf(r.id, r.store.getState().build))].map((spec) => createRacer(spec, length))
+    before = null
     live.t = -COUNTDOWN
     live.acc = 0
     live.input = { ...live.input, shift: false }
@@ -121,52 +162,59 @@ export const useRace = create((set, get) => ({
     set({ phase, result: null })
   },
   start: () => {
-    if (!get().ready) return
+    if (!get().ready || !get().laid) return
+    set({ resume: false })
     get().reset('count')
     live.auto = get().auto
-    const plan = aiPlan(live.rival.spec, LEVELS[get().level], Math.random)
-    live.rivalInput = (r, t) => aiInput(plan, r, t)
+    live.inputs = live.racers.map((r, i) => {
+      const plan = i && aiPlan(r.spec, LEVELS[get().level], Math.random)
+      return i ? (me, t) => aiInput(plan, me, t) : null
+    })
     emit('count')
   },
   setup: () => get().reset('setup'),
+  openMap: () => {
+    set({ resume: false })
+    get().reset('map')
+  },
 }))
 
 /* ── Har kadrda ── */
 
-const snap = (r) => ({ x: r.x, v: r.v })
+const snap = () => live.racers.map((r) => ({ x: r.x, v: r.v }))
 let before = null
 
 function finishRace() {
-  const { you, rival } = live
-  const carId = useStore.getState().carId
+  const { you } = live
+  const key = recordKey(useStore.getState().carId, you.track)
   // raqib hali yetib kelmagan bo'lsa — vaqti oxirigacha hisoblab olinadi (fizika aniq, natija o'zgarmaydi)
-  const other = rival.finish === null ? runOut(rival, live.rivalInput, live.t) : rival
-  const best = recordOf(carId)
+  const others = live.racers.slice(1).map((r, i) => (r.finish === null ? runOut(r, live.inputs[i + 1], live.t) : r))
+  const best = records()[key] ?? null
   const record = best === null || you.finish < best
   if (record)
     try {
-      localStorage.setItem(KEY, JSON.stringify({ ...records(), [carId]: you.finish }))
+      localStorage.setItem(KEY, JSON.stringify({ ...records(), [key]: you.finish }))
     } catch {}
   const info = (r) => ({ finish: r.finish, t100: r.t100, t402: r.t402, trap: r.trap, react: r.react, start: r.start, shifts: r.shifts })
-  const win = you.finish < other.finish
-  useRace.setState({ phase: 'result', result: { win, you: info(you), rival: info(other), record, best: record ? you.finish : best, was: best } })
-  emit('result', win)
+  const place = 1 + others.filter((r) => r.finish <= you.finish).length
+  useRace.setState({ phase: 'result', result: { place, you: info(you), rivals: others.map(info), record, best: record ? you.finish : best, was: best } })
+  emit('result', place === 1)
 }
 
 export function tick(dt) {
   const { phase } = useRace.getState()
-  const { you, rival, view } = live
-  if (!you || !rival) return
-  if (phase !== 'setup') {
+  const { you, racers, view } = live
+  if (!you) return
+  const run = !idle(phase)
+  if (run) {
     live.acc += Math.min(dt, 0.1) // oyna yashirilib qaytilsa — poyga sakramaydi, to'xtab turgandek bo'ladi
-    before ??= [snap(you), snap(rival)]
+    before ??= snap()
     while (live.acc >= DT) {
-      before = [snap(you), snap(rival)]
-      const old = { gear: you.gear, launched: you.launched, finish: you.finish, rgear: rival.gear, rl: rival.launched }
+      before = snap()
+      const old = { launched: you.launched, finish: you.finish, gears: racers.map((r) => r.gear) }
       const t0 = live.t
       const mine = live.auto ? { ...live.input, shift: autoShift(you) } : live.input
-      step(you, mine, t0)
-      step(rival, live.rivalInput(rival, t0), t0)
+      racers.forEach((r, i) => step(r, i ? live.inputs[i](r, t0) : mine, t0))
       live.input.shift = false
       live.t += DT
       live.acc -= DT
@@ -176,19 +224,22 @@ export function tick(dt) {
         emit('go')
       }
       if (!old.launched && you.launched) emit('start', you.start)
-      if (you.finish === null && you.gear > old.gear) emit('shift', live.auto ? null : you.shifts.at(-1))
-      if (rival.finish === null && rival.gear > old.rgear) emit('rivalShift')
-      if (old.finish === null && you.finish !== null) emit('finish', rival.finish === null)
+      racers.forEach((r, i) => {
+        if (r.finish !== null || r.gear <= old.gears[i]) return
+        if (i) emit('rivalShift', i)
+        else emit('shift', live.auto ? null : r.shifts.at(-1))
+      })
+      if (old.finish === null && you.finish !== null) emit('finish', racers.filter((r) => r.finish !== null && r.finish <= you.finish).length)
     }
     if (you.finish !== null && phase === 'run' && live.t > you.finish + 1.6) finishRace()
   } else before = null
 
   const k = live.acc / DT
-  ;[you, rival].forEach((r, i) => {
+  racers.forEach((r, i) => {
     const w = view[i]
     const b = before?.[i]
-    w.x = b && phase !== 'setup' ? b.x + (r.x - b.x) * k : r.x
-    w.v = b && phase !== 'setup' ? b.v + (r.v - b.v) * k : r.v
+    w.x = b && run ? b.x + (r.x - b.x) * k : r.x
+    w.v = b && run ? b.v + (r.v - b.v) * k : r.v
     const roll = (w.v / r.spec.radius) * dt
     const skid = r.launched ? r.slip * 38 * dt : 0
     w.spinF -= roll + (r.spec.drive !== 'rwd' ? skid : 0)

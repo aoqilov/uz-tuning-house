@@ -1,10 +1,13 @@
 import { Suspense, lazy, useEffect, useRef, useState } from 'react'
-import { useProgress } from '@react-three/drei'
 import { buildMenu, locate } from '../menu'
 import { initAudio } from '../sound'
 import { activeCar, encodeBuild, useActiveCar, useStore } from '../store'
+import { GARAGE, remember } from '../system'
 import { CarSelect } from './CarSelect'
+import { useLoading } from './loading'
+import { MainMenu } from './MainMenu'
 import { Order } from './Order'
+import { Title } from './Title'
 import { Tune } from './Tune'
 
 const RaceHud = lazy(() => import('../race/RaceHud').then((m) => ({ default: m.RaceHud })))
@@ -27,23 +30,24 @@ function PhotoBar() {
 }
 
 function Loader() {
-  const { active, progress } = useProgress()
+  const { active, progress } = useLoading()
+  const title = useStore((s) => s.screen === 'title') // u yerda yuklanish START tugmasida ko'rinadi
   const [first, setFirst] = useState(true)
   const seen = useRef(false)
   useEffect(() => {
     if (active) seen.current = true
     else if (seen.current) setFirst(false)
   }, [active])
-  if (!active) return null
+  if (!active || title) return null
   // butun ekranni faqat birinchi yuklash yopadi; mashina almashganda — kichik belgi
-  if (!first) return <div className="loader-mini">Yuklanmoqda… {Math.round(progress)}%</div>
+  if (!first) return <div className="loader-mini">Yuklanmoqda… {progress}%</div>
   return (
     <div className="loader">
       <div className="loader-title">YUKLANMOQDA</div>
       <div className="loader-track">
         <div style={{ width: `${progress}%` }} />
       </div>
-      <div className="loader-pct">{Math.round(progress)}%</div>
+      <div className="loader-pct">{progress}%</div>
     </div>
   )
 }
@@ -61,7 +65,10 @@ export function Hud() {
       useStore.subscribe((s, prev) => {
         // faqat o'rnatilgani yoziladi, kiydirib ko'rilayotgani emas
         const now = s.saved ?? s.build
-        if (now !== (prev.saved ?? prev.build)) history.replaceState(null, '', `#${encodeBuild(now)}`)
+        const changed = now !== (prev.saved ?? prev.build)
+        if (changed) history.replaceState(null, '', `#${encodeBuild(now)}`)
+        // o'z mashinasi keyingi safar ham menyuda tursin (tanlash ekranida varaqlanayotgani hisobga kirmaydi)
+        if (s.screen !== 'select' && (changed || s.carId !== prev.carId || prev.screen === 'select')) remember(GARAGE, { car: s.carId, build: encodeBuild(now) })
       }),
     [],
   )
@@ -92,14 +99,9 @@ export function Hud() {
         <Order />
       ) : screen === 'race' ? (
         <Suspense fallback={null}><RaceHud /></Suspense>
-      ) : screen === 'select' ? (
-        <div className="hud">
-          <CarSelect />
-          <div className="credits">{car.credit}</div>
-        </div>
       ) : (
         <div className="hud">
-          <Tune />
+          {screen === 'title' ? <Title /> : screen === 'menu' ? <MainMenu /> : screen === 'select' ? <CarSelect /> : <Tune />}
           <div className="credits">{car.credit}</div>
         </div>
       )}

@@ -1,30 +1,52 @@
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
-import { Environment, Lightformer, MeshReflectorMaterial } from '@react-three/drei'
+import { Environment, Lightformer } from '@react-three/drei'
 import * as THREE from 'three'
+import { Mirror } from '../scene/Mirror'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { grain, rng, stains, texture } from '../scene/NightStreet'
 import { live, useRace } from './race'
-import { TRACK } from './sim'
+import { LANE_W } from './tracks'
 
 // ─────────────────────────────────────────────────────────────────────────────
-//  Drag yo'lagi: tungi Toshkent, 1000 m. Start chizig'i z = 0, mashinalar −Z ga yuradi, marra z = −1000.
+//  "Tungi trassa": ikki polosali yo'lak. Start chizig'i z = 0, mashinalar −Z ga yuradi, marra z = −length.
+//  Umumiy qismlar (darvoza, svetofor, tomoshabin, ufq…) shu yerdan eksport qilinadi — Street.jsx ham ishlatadi.
 //  Hammasi kodda yasaladi. Ko'cha chiroqlari haqiqiy "light" emas: yorug'ligi vertex ranglariga yozib qo'yilgan
 //  (glow()), mashinadagi aks esa Environment'ni burish bilan yugurtiriladi (RaceLights).
 // ─────────────────────────────────────────────────────────────────────────────
 
-export const LANE = 2.3 // yo'lak o'rtasi: o'yinchi +LANE (o'ngda), raqib −LANE
+const LANE = LANE_W / 2 // yo'lak o'rtasi: o'yinchi +LANE (o'ngda), raqib −LANE
 const HALF = 6.5 // yo'lning yarim eni
-const FROM = 140 // orqada
-const TO = -1720 // marradan keyin to'xtash uchun joy
-const LEN = FROM - TO
+export const FROM = 140 // orqada
+export const TO = -1720 // marradan keyin to'xtash uchun joy
+export const LEN = FROM - TO
 const MID = (FROM + TO) / 2
-const STEP = 40 // chiroqlar orasi
+export const STEP = 40 // chiroqlar orasi (RaceLights ham shunga bog'liq)
 const LAMP_Y = 8.6
 const LAMP_X = 5.4
-const LAMPS = Array.from({ length: Math.floor(LEN / STEP) }, (_, i) => FROM - 20 - i * STEP)
+export const LAMPS = Array.from({ length: Math.floor(LEN / STEP) }, (_, i) => FROM - 20 - i * STEP)
 
-const basic = (o) => new THREE.MeshBasicMaterial(o)
+// Trassaning og'ir qismlari (geometriya, tekstura, material) bir marta yasaladi va poyga ekrani yopilguncha saqlanadi:
+// karta yoki masofa qayta almashtirilganda kutilmaydi
+const kept = new Map()
+export function keep(key, make) {
+  if (!kept.has(key)) kept.set(key, make())
+  return kept.get(key)
+}
+export function freeTracks() {
+  for (const set of kept.values()) Object.values(set).forEach((x) => x.dispose?.())
+  kept.clear()
+}
+// Mayda donadorlik: bitta bo'lakka chizilib, yo'l bo'ylab takrorlanadi (butun teksturaga chizish sekin)
+export function asphalt(g, S, tile, n) {
+  const c = document.createElement('canvas')
+  c.width = c.height = tile
+  grain(c.getContext('2d'), tile, tile, n, 11, 0.24, 2)
+  g.fillStyle = g.createPattern(c, 'repeat')
+  g.fillRect(0, 0, S, S)
+}
+
+export const basic = (o) => new THREE.MeshBasicMaterial(o)
 const _o = new THREE.Object3D()
 const _c = new THREE.Color()
 
@@ -43,7 +65,7 @@ function glow(x, y, z) {
 }
 
 // Vertex rangi = rang × (fon + chiroq)
-function bake(geo, color, amb = 0.16, gain = 3.4) {
+export function bake(geo, color, amb = 0.16, gain = 3.4, at = glow) {
   const p = geo.attributes.position
   const n = geo.attributes.normal
   const out = new Float32Array(p.count * 3)
@@ -51,7 +73,7 @@ function bake(geo, color, amb = 0.16, gain = 3.4) {
   for (let i = 0; i < p.count; i++) {
     // yuqoriga va yo'lga qaragan yuzalar yorug'roq
     const face = 0.5 + 0.35 * Math.max(0, n.getY(i)) + 0.3 * Math.max(0, -n.getX(i) * Math.sign(p.getX(i)))
-    const g = glow(p.getX(i), p.getY(i), p.getZ(i)) * gain * (n.getY(i) > 0.99 ? 1 : face)
+    const g = at(p.getX(i), p.getY(i), p.getZ(i)) * gain * (n.getY(i) > 0.99 ? 1 : face)
     out[i * 3] = _c.r * (amb * 0.85 + g)
     out[i * 3 + 1] = _c.g * (amb * 0.92 + g * 0.93)
     out[i * 3 + 2] = _c.b * (amb * 1.25 + g * 0.8)
@@ -59,8 +81,8 @@ function bake(geo, color, amb = 0.16, gain = 3.4) {
   geo.setAttribute('color', new THREE.BufferAttribute(out, 3))
   return geo
 }
-const flat = (g) => (g.index ? g.toNonIndexed() : g)
-const box = (w, h, d, x, y, z, seg = 1) => new THREE.BoxGeometry(w, h, d, 1, 1, seg).translate(x, y, z)
+export const flat = (g) => (g.index ? g.toNonIndexed() : g)
+export const box = (w, h, d, x, y, z, seg = 1) => new THREE.BoxGeometry(w, h, d, 1, 1, seg).translate(x, y, z)
 
 /* ── Teksturalar ── */
 
@@ -88,7 +110,7 @@ const roadTexture = () =>
     for (let i = 0; i < 2; i++) g.fillRect(X(-0.07), (i * S) / 2, 0.14 * m, S * 0.26)
   }, true)
 
-const facadeTexture = () =>
+export const facadeTexture = () =>
   texture(1024, 1024, (g, S) => {
     const r = rng(21)
     g.fillStyle = '#2b3042'
@@ -143,7 +165,7 @@ const bannerTexture = () =>
   }, true)
 
 // Masofa raqamlari: 4 × 3 katak, 100 … 900
-const numbersTexture = () =>
+export const numbersTexture = () =>
   texture(1024, 512, (g, w, h) => {
     g.clearRect(0, 0, w, h)
     g.fillStyle = '#fff'
@@ -152,13 +174,13 @@ const numbersTexture = () =>
     g.textBaseline = 'middle'
     for (let i = 0; i < 9; i++) g.fillText(String((i + 1) * 100), ((i % 4) + 0.5) * (w / 4), (Math.floor(i / 4) + 0.52) * (h / 3))
   })
-const cell = (geo, i) => {
+export const cell = (geo, i) => {
   const uv = geo.attributes.uv
   for (let k = 0; k < uv.count; k++) uv.setXY(k, ((i % 4) + uv.getX(k)) / 4, 1 - (Math.floor(i / 4) + 1 - uv.getY(k)) / 3)
   return geo
 }
 
-const gateTexture = (text, sub, col) =>
+export const gateTexture = (text, sub, col) =>
   texture(2048, 192, (g, w, h) => {
     g.fillStyle = '#06080b'
     g.fillRect(0, 0, w, h)
@@ -179,7 +201,7 @@ const gateTexture = (text, sub, col) =>
     for (let y = 0; y < h; y += 6) g.fillRect(0, y, w, 2)
   })
 
-const checker = (nx, ny) =>
+export const checker = (nx, ny) =>
   texture(nx * 32, ny * 32, (g) => {
     for (let x = 0; x < nx; x++)
       for (let y = 0; y < ny; y++) {
@@ -190,7 +212,7 @@ const checker = (nx, ny) =>
 
 // Ufqdagi shahar (aylana): televizion minora, ko'p qavatli binolar. Fon rangi — SKY
 export const SKY = '#0b1022'
-const skylineTexture = () =>
+export const skylineTexture = () =>
   texture(4096, 512, (g, w, h) => {
     const gr = g.createLinearGradient(0, 0, 0, h)
     gr.addColorStop(0, SKY)
@@ -252,8 +274,8 @@ const skylineTexture = () =>
 /* ── Geometriya ── */
 
 // Barg to'pi: notekis shar (umumiy cho'qqilar bir xil suriladi — yoriq bo'lmaydi)
-function leaves(R, r) {
-  const g = new THREE.IcosahedronGeometry(R, 2)
+export function leaves(R, r, detail = 2) {
+  const g = new THREE.IcosahedronGeometry(R, detail)
   const p = g.attributes.position
   const [a, b, c] = [r() * 6, r() * 6, r() * 6]
   for (let i = 0; i < p.count; i++) {
@@ -265,7 +287,8 @@ function leaves(R, r) {
   return g
 }
 
-function buildWorld() {
+function buildWorld(length) {
+  const stands = [[6, 84], [70 - length, 110]] // tribunalar [boshi, uzunligi]: startda va marrada
   const r = rng(5)
   // yo'l
   const road = new THREE.PlaneGeometry(HALF * 2, LEN, 13, Math.round(LEN / 2.5)).rotateX(-Math.PI / 2).translate(0, 0, MID)
@@ -291,14 +314,13 @@ function buildWorld() {
       add(box(2.3, 0.1, 0.12, s * 6.4, LAMP_Y + 0.2, z), '#5a606c', 0.35, 1.2)
     }
   // darvozalar: start va marra
-  for (const z of [-4, -TRACK]) {
+  for (const z of [-4, -length]) {
     for (const s of [-1, 1]) add(box(0.5, 6.6, 0.5, s * 7.5, 3.3, z), '#3a414c', 0.5, 2)
     add(box(15.5, 0.24, 0.7, 0, 7.05, z), '#3a414c', 0.5, 2)
     add(box(15.5, 0.24, 0.7, 0, 5.45, z), '#3a414c', 0.5, 2)
   }
-  // tribunalar: startda va marrada
   const crowd = []
-  for (const [z0, len] of [[6, 84], [-930, 110]])
+  for (const [z0, len] of stands)
     for (const s of [-1, 1])
       for (let row = 0; row < 6; row++) {
         const x = s * (9.6 + row * 1.05)
@@ -310,7 +332,7 @@ function buildWorld() {
   // daraxtlar: yo'l bo'yidagi qator
   for (let z = FROM; z > TO; z -= 11)
     for (const s of [-1, 1]) {
-      if ((z < 12 && z > -90) || (z < -920 && z > -1050)) continue // tribuna o'rni
+      if (stands.some(([z0, len]) => z < z0 + 8 && z > z0 - len - 10)) continue // tribuna o'rni
       const x = s * (11.5 + r() * 2.4)
       const h = 4.5 + r() * 3.5
       const zz = z + (r() - 0.5) * 5
@@ -354,7 +376,7 @@ function buildWorld() {
   // masofa raqamlari: yo'lda va yon tomonda
   const nums = []
   const boards = []
-  for (let i = 0; i < 9; i++) {
+  for (let i = 0; i < 9 && (i + 1) * 100 < length; i++) {
     const z = -(i + 1) * 100
     for (const s of [-1, 1]) {
       nums.push(cell(new THREE.PlaneGeometry(2.3, 3.4).rotateX(-Math.PI / 2).translate(s * LANE, 0.004, z), i))
@@ -367,12 +389,12 @@ function buildWorld() {
   const all = { plain, houses, banners, nums, boards }
   const geo = Object.fromEntries(Object.entries(all).map(([k, list]) => [k, mergeGeometries(list)]))
   Object.values(all).flat().forEach((g) => g.dispose())
-  return { geo: { ...geo, road }, crowd }
+  return { ...geo, road, crowd }
 }
 
 /* ── Qismlar ── */
 
-function Instances({ items, geometry, material, children }) {
+export function Instances({ items, geometry, material, children }) {
   const ref = useRef()
   useLayoutEffect(() => {
     items.forEach(({ pos, scale = [1, 1, 1], color }, i) => {
@@ -391,7 +413,7 @@ function Instances({ items, geometry, material, children }) {
 
 // Start chirog'i ("archa"): uch sariq — 3, 2, 1; yashil — ketdik
 const TREE = [0, 1, 2, 3].flatMap((row) => [-1, 1].map((s) => [row, s]))
-function StartTree() {
+export function StartTree() {
   const ref = useRef()
   const on = useRace((s) => s.phase === 'count' || s.phase === 'run') // tanlash ekranida kamerani to'smasin
   useLayoutEffect(() => {
@@ -433,7 +455,7 @@ function StartTree() {
 }
 
 // Ufq kamera bilan birga yuradi — doim bir xil uzoqlikda
-function Horizon({ map }) {
+export function Horizon({ map }) {
   const ref = useRef()
   useFrame(({ camera }) => ref.current.position.set(0, 76, camera.position.z))
   return (
@@ -444,12 +466,13 @@ function Horizon({ map }) {
   )
 }
 
-function Crowd({ list }) {
+// light — kunduzi kiyimlar yorug'roq
+export function Crowd({ list, light = 1 }) {
   const geo = useMemo(() => mergeGeometries([box(0.4, 0.62, 0.3, 0, 0.42, 0), new THREE.SphereGeometry(0.13, 6, 5).translate(0, 0.88, 0)].map(flat)), [])
   const items = useMemo(() => {
     const cols = ['#7d2a34', '#2c4a86', '#8c8f98', '#23262e', '#8f7a35', '#2f6b4c', '#6b3f7d', '#b9bcc4']
-    return list.map(([x, y, z, h, k]) => ({ pos: [x, y, z], scale: [1, h, 1], color: _c.set(cols[Math.floor(k * cols.length)]).multiplyScalar(0.16 + ((k * 7) % 1) * 0.3).getHex() }))
-  }, [list])
+    return list.map(([x, y, z, h, k]) => ({ pos: [x, y, z], scale: [1, h, 1], color: _c.set(cols[Math.floor(k * cols.length)]).multiplyScalar((0.16 + ((k * 7) % 1) * 0.3) * light).getHex() }))
+  }, [list, light])
   useEffect(() => () => geo.dispose(), [geo])
   return (
     <Instances items={items} geometry={geo}>
@@ -458,24 +481,24 @@ function Crowd({ list }) {
   )
 }
 
-export function Track() {
-  const { geo, crowd } = useMemo(buildWorld, [])
-  const tex = useMemo(() => {
+export function Track({ length }) {
+  const { crowd, ...geo } = keep(`tungi-${length}`, () => buildWorld(length))
+  const tex = keep('tungi-tex', () => {
     const sky = skylineTexture()
     sky.wrapS = THREE.RepeatWrapping
     return {
       road: roadTexture(), facade: facadeTexture(), banner: bannerTexture(), nums: numbersTexture(), sky,
-      start: gateTexture('START', 'UZ TUNING HOUSE', '#d3ef8a'), finish: gateTexture('MARRA', '1000 METR', '#ff5a4a'), check: checker(26, 4),
+      start: gateTexture('START', 'UZ TUNING HOUSE', '#d3ef8a'), check: checker(26, 4),
     }
-  }, [])
-  const mat = useMemo(() => ({
+  })
+  const { finish } = keep(`marra-${length}`, () => ({ finish: gateTexture('MARRA', `${Math.round(length)} METR`, '#ff5a4a') }))
+  const mat = keep('tungi-mat', () => ({
     plain: basic({ vertexColors: true }),
     houses: basic({ map: tex.facade, vertexColors: true }),
     banners: basic({ map: tex.banner, vertexColors: true, side: THREE.DoubleSide }),
     nums: basic({ map: tex.nums, transparent: true, opacity: 0.75, depthWrite: false }),
     boards: basic({ map: tex.nums, color: new THREE.Color('#d3ef8a').multiplyScalar(1.6), transparent: true, depthWrite: false, toneMapped: false }),
-  }), [tex])
-  useEffect(() => () => [geo, tex, mat].forEach((set) => Object.values(set).forEach((x) => x.dispose())), [geo, tex, mat])
+  }))
 
   const heads = useMemo(() => LAMPS.flatMap((z) => [-1, 1].map((s) => ({ pos: [s * LAMP_X, LAMP_Y + 0.1, z] }))), [])
   // to'siq ustidagi qaytargichlar: tezlik shulardan seziladi
@@ -488,7 +511,7 @@ export function Track() {
   return (
     <group>
       <mesh geometry={geo.road} rotation-x={-Math.PI / 2} receiveShadow frustumCulled={false}>
-        <MeshReflectorMaterial
+        <Mirror
           map={tex.road} vertexColors resolution={512} blur={[220, 60]} mixBlur={0.9} mixStrength={5} mirror={0.7}
           roughness={0.82} metalness={0} color="#8e9098" envMapIntensity={0.15}
         />
@@ -504,7 +527,7 @@ export function Track() {
         <boxGeometry args={[0.1, 0.08, 0.16]} />
         <meshBasicMaterial color={[2.2, 2.2, 2.2]} toneMapped={false} />
       </Instances>
-      {[[-3.6, tex.start], [-TRACK + 0.4, tex.finish]].map(([z, map]) => (
+      {[[-3.6, tex.start], [0.4 - length, finish]].map(([z, map]) => (
         <group key={z} position={[0, 6.25, z]}>
           <mesh>
             <planeGeometry args={[14.4, 1.35]} />
@@ -521,7 +544,7 @@ export function Track() {
         <planeGeometry args={[9.4, 0.3]} />
         <meshBasicMaterial color="#e9ece6" />
       </mesh>
-      <mesh rotation-x={-Math.PI / 2} position={[0, 0.005, -TRACK - 1]} renderOrder={1}>
+      <mesh rotation-x={-Math.PI / 2} position={[0, 0.005, -length - 1]} renderOrder={1}>
         <planeGeometry args={[13, 2]} />
         <meshBasicMaterial map={tex.check} />
       </mesh>

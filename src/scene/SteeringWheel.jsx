@@ -6,6 +6,7 @@ import { matOf } from '../data'
 import { STEER_PADDLES, STEER_RINGS, STEER_SHAPES, STEER_TOP_MATS, steerOpt, steerUrl } from '../steering'
 import { activeCar, useCarStore } from '../store'
 import { setSurface, surfaceLayer } from './surfaces'
+import { toInner } from './optimize'
 
 // BYD ruli. Geometriya — public/models/byd-steering.glb (tools/blender/make_byd_steering.py),
 // mesh nomi — rol: steer_grip, steer_top, steer_trim... Materiallar shu yerda, UV — metrda.
@@ -190,7 +191,7 @@ function Wheel({ mats, m, cfg, url }) {
 
   return (
     <group position={cfg.pos} rotation-x={THREE.MathUtils.degToRad(-cfg.tilt)}>
-      <primitive object={scene} />
+      <primitive object={scene} ref={toInner} />
     </group>
   )
 }

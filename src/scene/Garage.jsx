@@ -1,11 +1,12 @@
 import { useLayoutEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
-import { Environment, Lightformer, MeshReflectorMaterial } from '@react-three/drei'
+import { Environment, Lightformer } from '@react-three/drei'
 import * as THREE from 'three'
 import { MOODS } from '../data'
 import { useStore } from '../store'
 import { CityMall, MallLights } from './CityMall'
 import { HomeGarage, RoomLights } from './HomeGarage'
+import { Mirror } from './Mirror'
 import { NightStreet, StreetLights } from './NightStreet'
 import { HallLights, UndergroundHall } from './UndergroundHall'
 
@@ -375,7 +376,7 @@ function Floor({ m }) {
   return (
     <mesh rotation-x={-Math.PI / 2} position-y={-0.001} receiveShadow>
       <planeGeometry args={[90, 90]} />
-      <MeshReflectorMaterial
+      <Mirror
         blur={[400, 120]}
         resolution={1024}
         mixBlur={1}

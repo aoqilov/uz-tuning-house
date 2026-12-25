@@ -1,8 +1,9 @@
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
-import { Lightformer, MeshReflectorMaterial } from '@react-three/drei'
+import { Lightformer } from '@react-three/drei'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { Mirror } from './Mirror'
 
 // ─────────────────────────────────────────────────────────────────────────────
 //  "Tungi ko'cha": 2000-yillar poyga o'yinlaridagi tuning ustaxonasi hovlisi. Qizil g'ishtli bino va
@@ -741,7 +742,7 @@ export function NightStreet({ m }) {
     <group ref={ref}>
       <group position-y={FLOOR}>
         <mesh geometry={geo.ground} rotation-x={-Math.PI / 2}>
-          <MeshReflectorMaterial
+          <Mirror
             map={tex.asphalt}
             vertexColors
             blur={[260, 70]}

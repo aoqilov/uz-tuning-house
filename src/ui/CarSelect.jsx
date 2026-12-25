@@ -18,7 +18,7 @@ export function CarSelect() {
 
   const step = (d) => { play('move'); s.selectCar(list[(at + d + list.length) % list.length]) }
   const confirm = () => { play(ready ? 'open' : 'no'); s.confirmCar() }
-  const back = () => { if (s.returnCar !== null) play('back'); s.cancelSelect() }
+  const back = () => { play('back'); s.cancelSelect() }
   const stepFilter = (d) => { play('option'); s.setFilter((s.filter + d + CAR_FILTERS.length) % CAR_FILTERS.length) }
 
   useEffect(() => {
@@ -80,7 +80,7 @@ export function CarSelect() {
             <button disabled={isStockBuild(s.build)} onClick={() => { s.resetBuild(); s.showToast('Tuning o\'chirildi, mashina zavod holatida') }}>
               Tuningni o'chirish
             </button>
-            <button disabled={s.returnCar === null} onClick={back}>Orqaga</button>
+            <button onClick={back}>Orqaga</button>
             <button className="main" disabled={!ready} onClick={confirm}>Davom etish</button>
             <button disabled={!ready} onClick={() => { play('open'); s.openRace() }}>Drag poyga</button>
             <button className="last" onClick={() => s.setMood(moods[(moods.indexOf(s.mood) + 1) % moods.length])}>

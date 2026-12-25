@@ -1,11 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useGLTF } from '@react-three/drei'
 import { MOODS, computePrice, formatSum, visualRating } from '../data'
+import { rules } from '../race/gears'
+import { specOf, statsOf } from '../race/specs'
 import { buildMenu, locate } from '../menu'
 import { surfaceThumb } from '../scene/surfaces'
 import { rimThumb } from '../scene/wheels'
 import { audio, play, setAudio } from '../sound'
 import { encodeBuild, useActiveCar, useStore } from '../store'
+import { GearPanel } from './GearPanel'
 import { Arrow, MenuIcon, ToolIcon } from './icons'
 import { PlatePanel } from './PlatePanel'
 
@@ -115,6 +118,35 @@ function Tools() {
   )
 }
 
+// Kuchaytirishda: hozirgi ko'rsatkichlar; kulrang chiziq — o'rnatilgani, yashil — kiydirib ko'rilayotgani
+function Stats({ carId, build, installed, onGears }) {
+  const now = statsOf(carId, build)
+  const was = statsOf(carId, installed)
+  const rows = [
+    ['Quvvat', 'hp', 'o.k.', 0, (v) => v / 900],
+    ['0–100 km/soat', 't100', 's', 2, (v) => (11 - v) / 9],
+    ['1000 metr', 't1000', 's', 2, (v) => (33 - v) / 17],
+  ]
+  const w = (k) => `${Math.min(1, Math.max(0.03, k)) * 100}%`
+  // kuch oshgach uzatmalar unga to'g'ri kelmay qolsa — aytib turiladi
+  const spec = specOf(carId, build)
+  const tip = onGears && spec.gears.length > 1 && spec.hp !== specOf(carId).hp && rules(spec).list.find((r) => !r.ok)
+  return (
+    <div className="tn-stats">
+      {rows.map(([label, key, unit, digits, bar]) => {
+        const d = now[key] - was[key]
+        return (
+          <div key={key}>
+            <span>{label}<b>{now[key].toFixed(digits)} {unit}{Math.abs(d) >= 0.005 && <em className={(key === 'hp') === d > 0 ? '' : 'worse'}> {d > 0 ? '+' : '−'}{Math.abs(d).toFixed(digits)}</em>}</b></span>
+            <p><i className="was" style={{ width: w(bar(was[key])) }} /><i style={{ width: w(bar(now[key])) }} /></p>
+          </div>
+        )
+      })}
+      {tip && <button className="tn-tip" onClick={onGears}>{tip.text}<u>Kuchni uzatmalarga bo'lish</u></button>}
+    </div>
+  )
+}
+
 function Bill({ bill }) {
   const openOrder = useStore((s) => s.openOrder)
   return (
@@ -214,7 +246,7 @@ export function Tune() {
   }
   const back = () => {
     const leave = () => {
-      if (!s.shop.length) return useStore.getState().openSelect()
+      if (!s.shop.length) return useStore.getState().openMenu()
       const shop = s.shop.slice(0, -1)
       const last = s.shop.at(-1)
       s.setMenu(shop, last)
@@ -261,6 +293,7 @@ export function Tune() {
       </div>
 
       <div className="tn-mid">
+        {item.panel === 'gears' && <GearPanel key={car.id} carId={car.id} b={s.build} set={s.preview} />}
         {item.panel === 'plate' && <div className="tn-panel"><PlatePanel b={s.build} set={s.preview} /></div>}
         {item.options && <Options item={item} installed={oldItem?.value} onPick={(o) => pick(o.patch)} onStep={step} />}
         <div className="tn-rate">
@@ -272,6 +305,7 @@ export function Tune() {
       </div>
 
       <div className="tn-bottom">
+        {(s.shop[0] ?? item.id) === 'power' && <Stats carId={car.id} build={s.build} installed={s.saved ?? s.build} onGears={s.shop[0] === 'power' && item.id !== 'gears' ? () => focus(items.findIndex((n) => n.id === 'gears')) : null} />}
         {!item.items && !item.panel && (
           <div className="tn-info">
             <div className="tn-what">
@@ -301,7 +335,8 @@ export function Tune() {
             {formatSum(bill.total)} so'm
           </button>
           <div className="tn-buttons">
-            <button onClick={back}>{s.shop.length ? 'Orqaga' : 'Mashina tanlash'}</button>
+            <button onClick={back}>{s.shop.length ? 'Orqaga' : 'Menyu'}</button>
+            {!s.shop.length && <button onClick={() => { play('open'); s.guard(s.openSelect) }}>Mashina tanlash</button>}
             {!s.shop.length && <button onClick={() => { play('open'); s.openRace() }}>Drag poyga</button>}
             {s.saved && <button onClick={() => { play('back'); s.revert() }}>Bekor qilish</button>}
             <button className="main" disabled={!item.items && !s.saved} onClick={enter}>{item.items ? 'Davom etish' : "O'rnatish"}</button>

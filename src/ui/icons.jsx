@@ -126,6 +126,20 @@ const Wheel = ({ grip = G, top, spokes = G, hub = G, ring, stitch, marker }) => 
 )
 
 const ICONS = {
+  // kuchaytirish
+  power: (<><path d="M20 4H44V20H20Z" fill="#fff" /><path d="M20 9H44M20 14H44" stroke="#3a4042" strokeWidth="2" /><path d="M28 20H36L39 33H25Z" fill={G} /><circle cx="32" cy="38" r="8" fill="#fff" /><circle cx="32" cy="38" r="3.5" fill="#3a4042" /></>),
+  chip: (<><path d="M22 4V44M32 4V44M42 4V44M12 14H52M12 24H52M12 34H52" stroke={G} strokeWidth="3" /><rect x="17" y="9" width="30" height="30" rx="3" fill="#fff" /><rect x="24" y="16" width="16" height="16" rx="1.5" fill="#3a4042" /></>),
+  turbo: (<><path d="M30 4H56V15H44A18 18 0 1 1 30 4Z" fill="#fff" /><circle cx="29" cy="25" r="10" fill="#3a4042" />{[0, 60, 120, 180, 240, 300].map((a) => <path key={a} d="M29 25Q32 20 29 16" fill="none" stroke="#fff" strokeWidth="2.6" transform={`rotate(${a} 29 25)`} />)}</>),
+  gearbox: (<><path d="M16 12V36M32 12V36M48 12V24M16 24H48" fill="none" stroke={G} strokeWidth="4" strokeLinecap="round" />{[[16, 10], [32, 10], [48, 10], [16, 38], [32, 38]].map(([x, y]) => <circle key={`${x}${y}`} cx={x} cy={y} r="5.5" fill="#fff" />)}</>),
+  gears: (<><path d="M6 43H60" stroke={G} strokeWidth="3" /><path d="M8 40V8Q14 8 18 24M20 40V18Q28 18 32 31M34 40V26Q46 27 56 36V40" fill="none" stroke="#fff" strokeWidth="4" strokeLinejoin="round" /></>),
+  weight: (<><circle cx="32" cy="11" r="6" fill="none" stroke="#fff" strokeWidth="4" /><path d="M18 17H46L54 44H10Z" fill="#fff" /><path d="M32 23V37M26 31.5 32 37.5 38 31.5" fill="none" stroke="#3a4042" strokeWidth="3.4" /></>),
+  nitro: (<><path d="M22 16Q22 9 32 9T42 16V45H22Z" fill="#fff" /><path d="M28 2H36V9H28Z" fill={G} /><path d="M36 4H48" stroke={G} strokeWidth="3" /><path d="M22 23H42V36H22Z" fill="#3a4042" /><path d="M27 33V26L32 33V26M36 26V33" fill="none" stroke="#fff" strokeWidth="2" /></>),
+  // asosiy menyu
+  race: (<><path d="M11 3V46" stroke={G} strokeWidth="4" strokeLinecap="round" />{[0, 1, 2, 3, 4].flatMap((i) => [0, 1, 2].map((j) => <rect key={`${i}${j}`} x={14 + i * 8} y={5 + j * 8} width="8" height="8" fill={(i + j) % 2 ? '#3a4042' : '#fff'} />))}</>),
+  wrench: (<path d="M53 8A11 11 0 0 0 38.5 19.5L17 35A6 6 0 1 0 24 43L43 25.5A11 11 0 0 0 57 13L50 17 45.5 12.5Z" fill="#fff" stroke="#3a4042" strokeWidth="1" />),
+  friends: (<><circle cx="44" cy="15" r="7" fill={G} /><path d="M32 42Q32 25 44 25T56 42Z" fill={G} /><circle cx="24" cy="14" r="9" fill="#fff" /><path d="M8 45Q8 26 24 26T40 45Z" fill="#fff" /></>),
+  settings: (<>{[0, 45, 90, 135].map((a) => <rect key={a} x="27.5" y="2" width="9" height="44" rx="2" fill="#fff" transform={`rotate(${a} 32 24)`} />)}<circle cx="32" cy="24" r="16" fill="#fff" /><circle cx="32" cy="24" r="7" fill="#3a4042" /></>),
+  quit: (<><path d="M14 3H38V45H14Z" fill={G} /><path d="M18 7 32 11V45H18Z" fill="#3a4042" /><path d="M36 20H48V13L60 24 48 35V28H36Z" fill="#fff" /></>),
   rim: <Rim />,
   rimsize: (<><Rim k={G} /><path d="M12 45H52M17 41 12 45 17 48M47 41 52 45 47 48" fill="none" stroke="#fff" strokeWidth="2.5" /></>),
   rimpaint: (<><Rim /><Balls x={2} y={34} /></>),

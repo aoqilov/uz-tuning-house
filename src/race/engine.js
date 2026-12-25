@@ -123,9 +123,9 @@ class Engine {
   }
 }
 
-// Ikki mashina ovozi. Tovush keyin yoqilsa ham (yoki brauzer ruxsati kechiksa) o'zi ulanadi
+// Mashinalar ovozi (0 — siz). Tovush keyin yoqilsa ham (yoki brauzer ruxsati kechiksa) o'zi ulanadi
 export function createEngines() {
-  const list = [null, null]
+  const list = []
   return {
     update(i, voice, state, volume) {
       const bus = sfxBus()

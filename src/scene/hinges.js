@@ -100,7 +100,8 @@ function carve(mesh, regions, { whole = false, name = mesh.name, proj = (w) => [
   const n = g.index ? g.index.count : pos.count
   const ix = (i) => (g.index ? g.index.getX(i) : i)
   const W = Array.from({ length: pos.count }, (_, i) => new THREE.Vector3().fromBufferAttribute(pos, i).applyMatrix4(mesh.matrixWorld))
-  const read = (i) => ({ p: proj(W[i]), v: attrs.flatMap(([, a]) => Array.from({ length: a.itemSize }, (_, k) => a.getComponent(i, k))) })
+  const flat = W.map(proj)
+  const read = (i) => ({ p: flat[i], v: attrs.flatMap(([, a]) => Array.from({ length: a.itemSize }, (_, k) => a.getComponent(i, k))) })
 
   // bog'langan bo'laklar
   const comp = new Map()
@@ -108,7 +109,7 @@ function carve(mesh, regions, { whole = false, name = mesh.name, proj = (w) => [
   if (whole) {
     const seen = new Map()
     const par = W.map((v, i) => {
-      const k = `${Math.round(v.x * 3000)},${Math.round(v.y * 3000)},${Math.round(v.z * 3000)}`
+      const k = (Math.round(v.x * 3000) * 65536 + Math.round(v.y * 3000)) * 65536 + Math.round(v.z * 3000)
       if (!seen.has(k)) seen.set(k, i)
       return seen.get(k)
     })
@@ -132,11 +133,15 @@ function carve(mesh, regions, { whole = false, name = mesh.name, proj = (w) => [
     }
   }
 
+  // Kesilmagan uchburchak — uchta indeks, kesilgani — uchta { p, v } nuqta
   const keep = []
   const out = new Map(regions.map((r) => [r, []]))
+  const reach = new Map(regions.map((r) => [r, new THREE.Box2().setFromPoints(r.poly.map((p) => new THREE.Vector2(...p)))]))
+  const far = ({ min, max }, a, b, c) =>
+    Math.max(a[0], b[0], c[0]) < min.x || Math.min(a[0], b[0], c[0]) > max.x || Math.max(a[1], b[1], c[1]) < min.y || Math.min(a[1], b[1], c[1]) > max.y
   for (let t = 0; t < n; t += 3) {
     const [a, b, c] = [ix(t), ix(t + 1), ix(t + 2)]
-    const tri = [read(a), read(b), read(c)]
+    const tri = [a, b, c]
     const fixed = whole && comp.get(find(a))
     if (fixed) {
       ;(fixed.to ? out.get(fixed.to) : keep).push(tri)
@@ -145,16 +150,19 @@ function carve(mesh, regions, { whole = false, name = mesh.name, proj = (w) => [
     const x = [W[a].x, W[b].x, W[c].x]
     // pick — yon eshikdan boshqa kesim (orqa eshik): uchburchakni o'zi tanlaydi
     const side = pick ? (pick(W[a], W[b], W[c]) ? 1 : 0) : Math.min(...x) > 0.5 ? 1 : Math.max(...x) < -0.5 ? -1 : 0
-    let rest = [tri]
-    if (side)
-      for (const r of regions) {
-        if (!pick && r.door.side !== side) continue
-        rest = rest.flatMap((q) => splitByOutline(q, r.poly)).filter((q) => {
-          const isIn = inside(r.poly, (q[0].p[0] + q[1].p[0] + q[2].p[0]) / 3, (q[0].p[1] + q[1].p[1] + q[2].p[1]) / 3)
-          if (isIn) out.get(r).push(q)
-          return !isIn
-        })
-      }
+    const near = side && regions.filter((r) => (pick || r.door.side === side) && !far(reach.get(r), flat[a], flat[b], flat[c]))
+    if (!near?.length) {
+      keep.push(tri)
+      continue
+    }
+    let rest = [tri.map(read)]
+    for (const r of near) {
+      rest = rest.flatMap((q) => splitByOutline(q, r.poly)).filter((q) => {
+        const isIn = inside(r.poly, (q[0].p[0] + q[1].p[0] + q[2].p[0]) / 3, (q[0].p[1] + q[1].p[1] + q[2].p[1]) / 3)
+        if (isIn) out.get(r).push(q)
+        return !isIn
+      })
+    }
     keep.push(...rest)
   }
 
@@ -163,7 +171,7 @@ function carve(mesh, regions, { whole = false, name = mesh.name, proj = (w) => [
     let o = 0
     for (const [key, a] of attrs) {
       const arr = new Float32Array(tris.length * 3 * a.itemSize)
-      tris.forEach((t, i) => t.forEach((q, j) => { for (let k = 0; k < a.itemSize; k++) arr[(i * 3 + j) * a.itemSize + k] = q.v[o + k] }))
+      tris.forEach((t, i) => t.forEach((q, j) => { for (let k = 0; k < a.itemSize; k++) arr[(i * 3 + j) * a.itemSize + k] = q.v ? q.v[o + k] : a.getComponent(q, k) }))
       geo.setAttribute(key, new THREE.BufferAttribute(arr, a.itemSize))
       o += a.itemSize
     }
@@ -184,6 +192,52 @@ function carve(mesh, regions, { whole = false, name = mesh.name, proj = (w) => [
 
 /* ── Qalinlik va o'yiq ── */
 
+/**
+ * Bir yo'nalishda yuzlab nur otish uchun. THREE.Raycaster har nurda butun kuzovni (yuz minglab uchburchak) tekshiradi —
+ * bu yerda uchburchaklar bir marta nur bo'ylab tekislikka yoyilib, kataklarga bo'linadi va nur faqat o'z katagini ko'radi.
+ * proj(p) → [a, b] — nur bo'ylab o'zgarmaydigan koordinatalar; near(p) — shu nuqtasi yo'q uchburchaklar tashlanadi.
+ * Qaytaradi: (a, b, ok) → ok(nuqta) shartiga mos eng yaqin nuqta yoki undefined.
+ */
+const CELL = 0.03
+function caster(meshes, dir, proj, near) {
+  const bins = new Map()
+  const [e1, e2] = [new THREE.Vector3(), new THREE.Vector3()]
+  for (const o of meshes) {
+    const { index, attributes: { position: pos } } = o.geometry
+    const n = index ? index.count : pos.count
+    const facing = o.material.side === THREE.DoubleSide ? 0 : (o.material.side === THREE.BackSide ? 1 : -1) * Math.sign(o.matrixWorld.determinant())
+    for (let t = 0; t < n; t += 3) {
+      const tri = [0, 1, 2].map((k) => new THREE.Vector3().fromBufferAttribute(pos, index ? index.getX(t + k) : t + k).applyMatrix4(o.matrixWorld))
+      if (!tri.some(near)) continue
+      // nurga orqasi bilan turgan yuzaga nur tegmaydi (Raycaster'dagidek)
+      const turn = e1.subVectors(tri[1], tri[0]).cross(e2.subVectors(tri[2], tri[0])).dot(dir)
+      if (!turn || turn * facing < 0) continue
+      const q = tri.map(proj)
+      const [i0, i1, j0, j1] = [0, 1].flatMap((k) => [Math.min(q[0][k], q[1][k], q[2][k]), Math.max(q[0][k], q[1][k], q[2][k])]).map((v) => Math.floor(v / CELL))
+      for (let i = i0; i <= i1; i++)
+        for (let j = j0; j <= j1; j++) {
+          const key = i * 4096 + j
+          if (!bins.has(key)) bins.set(key, [])
+          bins.get(key).push({ tri, q })
+        }
+    }
+  }
+  return (a, b, ok) => {
+    let best
+    let bd = Infinity
+    for (const { tri, q } of bins.get(Math.floor(a / CELL) * 4096 + Math.floor(b / CELL)) ?? []) {
+      const s = [cross(q[1], q[2], [a, b]), cross(q[2], q[0], [a, b]), cross(q[0], q[1], [a, b])]
+      if (!s.every((v) => v >= 0) && !s.every((v) => v <= 0)) continue
+      const sum = s[0] + s[1] + s[2]
+      if (!sum) continue
+      const p = new THREE.Vector3().addScaledVector(tri[0], s[0] / sum).addScaledVector(tri[1], s[1] / sum).addScaledVector(tri[2], s[2] / sum)
+      const d = p.dot(dir)
+      if (d < bd && ok(p)) [bd, best] = [d, p]
+    }
+    return best
+  }
+}
+
 const densify = (pts) =>
   pts.flatMap((a, i) => {
     const b = pts[(i + 1) % pts.length]
@@ -193,9 +247,8 @@ const densify = (pts) =>
   })
 
 // Kontur nuqtalariga kuzovning tashqi x masofasi va ichkariga yo'nalgan normal
-function profile(outline, bodyMeshes) {
+function profile(outline, hit) {
   const ring = densify(outline)
-  const ray = new THREE.Raycaster()
   const flat = ring.map((p) => [p.z, p.y])
   let last = 0.9
   ring.forEach((p, i) => {
@@ -204,10 +257,9 @@ function profile(outline, bodyMeshes) {
     const l = Math.hypot(b.z - a.z, b.y - a.y) || 1
     p.n = [-(b.y - a.y) / l, (b.z - a.z) / l]
     if (!inside(flat, p.z + p.n[0] * 0.004, p.y + p.n[1] * 0.004)) p.n = [-p.n[0], -p.n[1]]
-    ray.set(new THREE.Vector3(-1.5, Math.max(0.3, p.y + p.n[1] * 0.008), p.z + p.n[0] * 0.008), new THREE.Vector3(1, 0, 0))
     // 0.945 dan tashqaridagisi — ko'zgu
-    const h = ray.intersectObjects(bodyMeshes, false).find((q) => q.point.x > -0.945 && q.point.x < -0.55)
-    p.x = last = h ? -h.point.x : last
+    const h = hit(p.z + p.n[0] * 0.008, Math.max(0.3, p.y + p.n[1] * 0.008), (q) => q.x > -0.945 && q.x < -0.55)
+    p.x = last = h ? -h.x : last
   })
   // yakka xato nurlar — mediana; ichki yuza uchun — tekislangan qiymat
   const near = (get, i, w) => Array.from({ length: 2 * w + 1 }, (_, k) => get(ring[(i + k - w + ring.length) % ring.length]))
@@ -304,12 +356,8 @@ function buildTail(root, group, nameOf, black, add, jamb) {
   const shell = targets.filter((o) => ['CarPaint', 'Black_Plastic_Map_B', 'Blask_Shine_Map_B', 'glas', 'red_glass'].includes(o.userData.orig.material.name))
 
   // konturdagi nuqtaning kuzov yuzasidagi o'rni (nur qiya: t o'zgarmaydi)
-  const ray = new THREE.Raycaster()
-  const dir = new THREE.Vector3(0, -SKEW, -1).normalize()
-  const hit = (x, t) => {
-    ray.set(new THREE.Vector3(x, t + SKEW * 3, 3), dir)
-    return ray.intersectObjects(shell, false).find((h) => h.point.z > 1.5)?.point
-  }
+  const cast = caster(shell, new THREE.Vector3(0, -SKEW, -1).normalize(), skew, (p) => p.z > 1.5)
+  const hit = (x, t) => cast(x, t, (p) => p.z > 1.5)
   const at = (x, t) => {
     for (let k = 1; k > 0.9; k -= 0.01) {
       const p = hit(x * k, t)
@@ -396,7 +444,8 @@ export function buildHinges(root, nameOf) {
     if (o.isMesh && !o.userData.zone && !/^bumper_|^wheel_/.test(o.name) && !/^wheel_/.test(o.parent.name) && MATS.includes(o.userData.orig?.material.name)) targets.push(o)
   })
   const shell = targets.filter((o) => ['CarPaint', 'Black_Plastic_Map_B', 'Blask_Shine_Map_B', 'Chrome_Map_B'].includes(o.userData.orig.material.name))
-  const rings = Object.fromEntries(DEFS.map((d) => [d.id, profile(d.outline, shell)]))
+  const fromLeft = caster(shell, new THREE.Vector3(1, 0, 0), (p) => [p.z, p.y], (p) => p.x > -1.5 && p.x < -0.5)
+  const rings = Object.fromEntries(DEFS.map((d) => [d.id, profile(d.outline, fromLeft)]))
   const paint = targets.find((o) => o.userData.orig.material.name === 'CarPaint').userData.orig.material
   const regions = list.map((door) => ({ door, poly: door.outline }))
   for (const o of targets) carve(o, regions, { whole: true, name: nameOf(o) })

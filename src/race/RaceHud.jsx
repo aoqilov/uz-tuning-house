@@ -2,8 +2,9 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { play } from '../sound'
 import { useActiveCar, useStore } from '../store'
 import { READY_CARS, bindKeys, live, onRace, recordOf, useRace } from './race'
-import { PERFECT, TRACK } from './sim'
-import { LEVELS, specOf } from './specs'
+import { PERFECT } from './sim'
+import { LEVELS, specOf, statsOf } from './specs'
+import { LENGTHS, MAX_PLAYERS, TRACKS, trackImage, trackInfo } from './tracks'
 import './race.css'
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -12,6 +13,7 @@ import './race.css'
 
 const sec = (n, d = 3) => (n == null ? '—' : n.toFixed(d))
 const kmh = (v) => Math.round(v * 3.6)
+const nameOf = (id) => READY_CARS.find((c) => c.id === id).name
 
 function useLive(fn) {
   const ref = useRef(fn)
@@ -19,7 +21,7 @@ function useLive(fn) {
   useEffect(() => {
     let id
     const loop = () => {
-      if (live.you && live.rival) ref.current()
+      if (live.you) ref.current()
       id = requestAnimationFrame(loop)
     }
     loop()
@@ -102,16 +104,19 @@ function Tacho({ spec }) {
 /* ── Yuqoridagi yo'l chizig'i ── */
 
 function Progress({ names }) {
-  const dots = [useRef(), useRef()]
+  const bar = useRef()
   const time = useRef()
   const gap = useRef()
   const left = useRef()
   useLive(() => {
-    live.view.forEach((v, i) => (dots[i].current.style.left = `${Math.min(100, (v.x / TRACK) * 100)}%`))
-    const { you, rival } = live
+    const { you, racers } = live
+    for (const dot of bar.current.children) {
+      const i = dot.dataset.i
+      if (i && racers[i]) dot.style.left = `${Math.min(100, (live.view[i].x / you.track) * 100)}%`
+    }
     time.current.textContent = sec(Math.max(0, you.finish ?? live.t), 2)
-    left.current.textContent = `${Math.max(0, Math.round(TRACK - you.x))} m`
-    const d = you.x - rival.x
+    left.current.textContent = `${Math.max(0, Math.round(you.track - you.x))} m`
+    const d = you.x - Math.max(...racers.slice(1).map((r) => r.x)) // eng oldindagi raqibga nisbatan
     const run = live.t > 0.4 && you.finish === null
     gap.current.textContent = run ? `${d >= 0 ? '+' : '−'}${Math.abs(d).toFixed(1)} m` : ''
     gap.current.className = d >= 0 ? 'ahead' : 'behind'
@@ -120,14 +125,13 @@ function Progress({ names }) {
     <div className="rc-top">
       <div className="rc-time"><b ref={time}>0.00</b><small>soniya</small></div>
       <div className="rc-line">
-        <div className="rc-bar">
+        <div className="rc-bar" ref={bar}>
           {[...Array(9)].map((_, i) => <u key={i} style={{ left: `${(i + 1) * 10}%` }} />)}
-          <i ref={dots[1]} className="rival" title={names[1]} />
-          <i ref={dots[0]} className="you" title={names[0]} />
+          {names.map((name, i) => <i key={i} data-i={i} className={i ? `rival r${i}` : 'you'} title={name} />).reverse()}
         </div>
-        <div className="rc-legend"><span className="you">Siz</span><em ref={gap} /><span className="rival">{names[1]}</span></div>
+        <div className="rc-legend"><span className="you">Siz</span><em ref={gap} /><span>{names.slice(1).map((name, i) => <b key={i} className={`r${i + 1}`}>{name}</b>)}</span></div>
       </div>
-      <div className="rc-time end"><b ref={left}>1000 m</b><small>marragacha</small></div>
+      <div className="rc-time end"><b ref={left}>—</b><small>marragacha</small></div>
     </div>
   )
 }
@@ -153,7 +157,7 @@ function Calls() {
         timer = setTimeout(() => setCount(null), 900)
         return
       }
-      if (name === 'finish') return setCall({ id: ++n.current, text: data ? "G'ALABA!" : 'MARRA', kind: data ? 'good big' : 'ok big' })
+      if (name === 'finish') return setCall({ id: ++n.current, text: data === 1 ? "G'ALABA!" : live.racers.length > 2 ? `${data}-O'RIN` : 'MARRA', kind: data === 1 ? 'good big' : 'ok big' })
       const c = SAY[name]?.[data]
       if (c) setCall({ id: ++n.current, text: c[0], kind: c[1] })
     })
@@ -180,35 +184,115 @@ function Keys({ single, auto }) {
   )
 }
 
+// Poyga qayerdan ochilgan bo'lsa, o'sha yerga qaytadi
+const useHome = () => useStore((s) => (s.from === 'menu' ? 'Menyuga' : 'Garajga'))
+
+/* ── Karta tanlash ── orqada tanlangan trassa ustidan kamera uchib o'tadi (RaceScene → RaceCamera) ── */
+
+const Credit = ({ srtm }) => <small className="rc-credit">Ko'cha rejasi: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a> mualliflari{srtm && ". Tog'lar: NASA SRTM"}</small>
+
+// Avval karta belgilanadi, sahna bir kadrdan keyin almashadi: yangi trassani yasash ekranni bir zum band qiladi
+function pickTrack(id) {
+  play('option')
+  document.querySelectorAll('.rc-maps button').forEach((b) => b.classList.toggle('on', b.dataset.id === id))
+  requestAnimationFrame(() => setTimeout(() => useRace.getState().setTrack(id)))
+}
+
+function MapSelect() {
+  const track = useRace((s) => s.track)
+  const { setup } = useRace.getState()
+  const close = useStore((st) => st.closeRace)
+  const home = useHome()
+  const next = () => (play('open'), setup())
+  return (
+    <div className="rc-map">
+      <h1>Karta tanlang</h1>
+      <div className="rc-maps">
+        {Object.entries(TRACKS).map(([id, t]) => (
+          <button key={id} data-id={id} className={id === track ? 'on' : ''} aria-pressed={id === track} onClick={() => (id === track ? next() : pickTrack(id))}>
+            <img src={trackImage(id)} alt="" width="640" height="360" />
+            <b>{t.label}</b>
+            <span>{t.desc}</span>
+            <em>{trackInfo(t)}</em>
+          </button>
+        ))}
+      </div>
+      <footer>
+        <button onClick={() => (play('back'), close())}>{home}</button>
+        <button className="main" onClick={next}>Tanlash</button>
+      </footer>
+      <p><Key>←</Key> <Key>→</Key> karta <Key>Enter</Key> tanlash <Key>Esc</Key> orqaga</p>
+      {TRACKS[track].osm && <Credit srtm={TRACKS[track].srtm} />}
+    </div>
+  )
+}
+
 /* ── Raqib tanlash ── */
 
 function Setup({ car }) {
   const s = useRace()
   const close = useStore((st) => st.closeRace)
+  const openPower = useStore((st) => st.openPower)
+  const home = useHome()
   const spec = specOf(car.id)
   const single = spec.gears.length === 1
-  const best = recordOf(car.id)
+  const best = recordOf(car.id, s.length)
+  const rival = s.rivals[0]
+  const extra = s.rivals.slice(1)
   const pick = (id) => (play('option'), s.setRival(id))
+  const build = useStore((st) => st.build)
+  const me = statsOf(car.id, build)
   return (
     <div className="rc-setup">
       <header>
         <h1>Drag poyga</h1>
-        <p>1000 metr, ikki mashina. {car.name}{best !== null && <> · Rekordingiz <b>{sec(best)} s</b></>}</p>
+        <p>{Math.round(s.length)} metr, {s.players} ta mashina. {car.name}{best !== null && <> · Rekordingiz <b>{sec(best)} s</b></>}</p>
+        <p><b>{me.hp} o.k.</b> · 0–100 <b>{sec(me.t100, 1)} s</b> · <button className="rc-link" onClick={() => (play('open'), useRace.setState({ resume: true }), openPower())}>Kuchaytirish</button></p>
       </header>
+      <section>
+        <h2>Karta</h2>
+        <button className="rc-track" onClick={() => (play('back'), s.openMap())}>
+          <img src={trackImage(s.track)} alt="" width="640" height="360" />
+          <span><b>{TRACKS[s.track].label}</b><small>{trackInfo(TRACKS[s.track])}</small><u>Almashtirish</u></span>
+        </button>
+        {TRACKS[s.track].osm && <Credit srtm={TRACKS[s.track].srtm} />}
+        <div className="rc-pair">
+          <div>
+            <h2>Masofa</h2>
+            <div className="rc-row two">
+              {LENGTHS.map((m) => (
+                <button key={m} className={m === s.length ? 'on' : ''} aria-pressed={m === s.length} onClick={() => (play('option'), s.setLength(m))}><b>{Math.round(m)} m</b></button>
+              ))}
+            </div>
+          </div>
+          <div>
+            <h2>Mashinalar soni</h2>
+            <div className="rc-row">
+              {Array.from({ length: MAX_PLAYERS - 1 }, (_, i) => i + 2).map((n) => {
+                const off = n > TRACKS[s.track].max
+                return <button key={n} disabled={off} title={off ? 'Bu kartada 2 ta polosa bor' : undefined} className={n === s.players ? 'on' : ''} aria-pressed={n === s.players} onClick={() => (play('option'), s.setPlayers(n))}><b>{n}</b></button>
+              })}
+            </div>
+          </div>
+        </div>
+      </section>
       <section>
         <h2>Raqib</h2>
         <div className="rc-cars">
           {READY_CARS.map((c) => {
-            const p = specOf(c.id)
+            // tanlangan raqibda — kuchaytirilgan holati
+            const on = c.id === rival?.id
+            const p = specOf(c.id, on ? rival.store.getState().build : undefined)
             return (
-              <button key={c.id} className={c.id === s.rivalId ? 'on' : ''} aria-pressed={c.id === s.rivalId} onClick={() => pick(c.id)}>
+              <button key={c.id} className={on ? 'on' : ''} aria-pressed={on} onClick={() => pick(c.id)}>
                 <b>{c.name}</b>
                 <small>{p.hp} o.k. · {p.mass - 75} kg</small>
               </button>
             )
           })}
         </div>
-        <button className="rc-link" onClick={() => pick(s.rivalId)}>Raqib tuningini almashtirish</button>
+        {extra.length > 0 && <p className="rc-note">Yana: {extra.map((r) => nameOf(r.id)).join(', ')}</p>}
+        <button className="rc-link" onClick={() => (play('option'), s.shuffle())}>{extra.length ? 'Raqiblarni aralashtirish' : 'Raqib tuningini almashtirish'}</button>
       </section>
       <section>
         <h2>Mahorati</h2>
@@ -231,8 +315,8 @@ function Setup({ car }) {
         )}
       </section>
       <footer>
-        <button onClick={() => (play('back'), close())}>Garajga</button>
-        <button className="main" disabled={!s.ready} onClick={() => s.start()}>{s.ready ? 'Boshlash' : 'Yuklanmoqda…'}</button>
+        <button onClick={() => (play('back'), useRace.setState({ resume: false }), close())}>{home}</button>
+        <button className="main" disabled={!s.ready || !s.laid} onClick={() => s.start()}>{s.ready && s.laid ? 'Boshlash' : 'Yuklanmoqda…'}</button>
       </footer>
     </div>
   )
@@ -240,27 +324,34 @@ function Setup({ car }) {
 
 /* ── Natija ── */
 
-function Result({ car, rivalCar }) {
+function Result({ car, names }) {
   const { result: q, start, setup } = useRace()
   const close = useStore((st) => st.closeRace)
+  const home = useHome()
   const single = specOf(car.id).gears.length === 1
   const good = q.you.shifts.filter((x) => x === 'zor').length
+  const all = [q.you, ...q.rivals]
+  const { track } = live.you
   const rows = [
-    ['1000 metr', sec(q.you.finish), sec(q.rival.finish), 's'],
-    ['0–100 km/soat', sec(q.you.t100, 2), sec(q.rival.t100, 2), 's'],
-    ['402 metr', sec(q.you.t402, 2), sec(q.rival.t402, 2), 's'],
-    ['Marradagi tezlik', kmh(q.you.trap), kmh(q.rival.trap), 'km/soat'],
-  ]
-  const gap = Math.abs(q.you.finish - q.rival.finish)
+    [`${Math.round(track)} metr, s`, (r) => sec(r.finish)],
+    ['0–100 km/soat, s', (r) => sec(r.t100, 2)],
+    track > 500 && ['402 metr, s', (r) => sec(r.t402, 2)],
+    ['Marrada, km/soat', (r) => kmh(r.trap)],
+  ].filter(Boolean)
+  const win = q.place === 1
+  const many = all.length > 2
+  const placeOf = (r) => 1 + all.filter((o) => o !== r && o.finish < r.finish).length
+  // g'olib — ikkinchi kelgandan qancha oldinda, qolganlar — birinchidan qancha orqada
+  const gap = Math.abs(q.you.finish - Math.min(...q.rivals.map((r) => r.finish)))
   return (
-    <div className={`rc-result ${q.win ? 'win' : 'lose'}`} role="dialog" aria-label="Poyga natijasi">
-      <h1>{q.win ? "G'alaba!" : 'Yutqazdingiz'}</h1>
-      <p>{sec(gap)} soniya {q.win ? 'oldinda' : 'orqada'}{q.record && <em>{q.was === null ? 'Birinchi natija' : 'Yangi rekord!'}</em>}</p>
+    <div className={`rc-result ${win ? 'win' : 'lose'}`} style={{ '--cols': all.length }} role="dialog" aria-label="Poyga natijasi">
+      <h1>{win ? "G'alaba!" : many ? `${q.place}-o'rin` : 'Yutqazdingiz'}</h1>
+      <p>{many && !win && 'Birinchidan '}{sec(gap)} soniya {win ? 'oldinda' : 'orqada'}{q.record && <em>{q.was === null ? 'Birinchi natija' : 'Yangi rekord!'}</em>}</p>
       <table>
-        <thead><tr><th /><th>Siz<small>{car.name}</small></th><th>Raqib<small>{rivalCar.name}</small></th></tr></thead>
+        <thead><tr><th />{all.map((r, i) => <th key={i}>{i ? (many ? `${placeOf(r)}-o'rin` : 'Raqib') : 'Siz'}<small>{names[i]}</small></th>)}</tr></thead>
         <tbody>
-          {rows.map(([name, a, b, u]) => (
-            <tr key={name}><td>{name}</td><td>{a} <small>{u}</small></td><td>{b} <small>{u}</small></td></tr>
+          {rows.map(([name, f]) => (
+            <tr key={name}><td>{name}</td>{all.map((r, i) => <td key={i}>{f(r)}</td>)}</tr>
           ))}
         </tbody>
       </table>
@@ -270,7 +361,7 @@ function Result({ car, rivalCar }) {
         {!q.record && <li>Rekordingiz: {sec(q.best)} s</li>}
       </ul>
       <footer>
-        <button onClick={() => (play('back'), close())}>Garajga</button>
+        <button onClick={() => (play('back'), close())}>{home}</button>
         <button onClick={() => (play('back'), setup())}>Raqibni almashtirish</button>
         <button className="main" onClick={start}>Yana bir marta</button>
       </footer>
@@ -280,19 +371,19 @@ function Result({ car, rivalCar }) {
 
 export function RaceHud() {
   const phase = useRace((s) => s.phase)
-  const rivalId = useRace((s) => s.rivalId)
+  const rivals = useRace((s) => s.rivals)
   const auto = useRace((s) => s.auto)
   const car = useActiveCar()
   const spec = specOf(car.id)
-  const rivalCar = READY_CARS.find((c) => c.id === rivalId)
+  const names = [car.name, ...rivals.map((r) => nameOf(r.id))]
 
   useEffect(() => {
     useRace.getState().enter()
     const unbind = bindKeys()
     return () => {
       unbind()
-      useRace.setState({ phase: 'setup', rival: null, rivalId: null, ready: false, result: null })
-      live.you = live.rival = null
+      useRace.setState({ phase: 'map', rivals: [], ready: false, result: null })
+      live.racers = []
     }
   }, [])
 
@@ -301,9 +392,15 @@ export function RaceHud() {
       const s = useRace.getState()
       if (e.key === 'Escape') {
         play('back')
-        if (s.phase === 'setup') useStore.getState().closeRace()
+        if (s.phase === 'map') useStore.getState().closeRace()
+        else if (s.phase === 'setup') s.openMap()
         else s.setup()
-      } else if (e.key === 'Enter' && !e.repeat && e.target.tagName !== 'BUTTON' && (s.phase === 'setup' || s.phase === 'result')) s.start()
+      } else if (s.phase === 'map' && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
+        const ids = Object.keys(TRACKS)
+        const i = ids.indexOf(s.track) + (e.key === 'ArrowLeft' ? -1 : 1)
+        if (ids[i]) pickTrack(ids[i])
+      } else if (s.phase === 'map' && e.key === 'Enter' && !e.repeat && e.target.tagName !== 'BUTTON') (play('open'), s.setup())
+      else if (e.key === 'Enter' && !e.repeat && e.target.tagName !== 'BUTTON' && (s.phase === 'setup' || s.phase === 'result')) s.start()
       else return
       e.preventDefault()
     }
@@ -311,27 +408,28 @@ export function RaceHud() {
     return () => window.removeEventListener('keydown', onKey)
   }, [])
 
-  if (!rivalCar) return null
+  if (!rivals.length) return null
   const driving = phase === 'count' || phase === 'run'
   return (
     // bosilgan tugmada fokus qolmaydi: poygada bo'sh joy va Enter tugmani qayta bosib yubormasin
     <div className={`rc ${phase}`} onClick={(e) => e.detail && e.target.closest('button')?.blur()}>
       {driving && (
         <>
-          <Progress names={[car.name, rivalCar.name]} />
+          <Progress names={names} />
           {phase === 'count' && (
             <div className="rc-tip">
               <b>↑ ni bosib, strelkani yashil zonada ushlang</b>
               <small>Yashil chiroqda ham gazni qo'yib yubormang</small>
             </div>
           )}
-          <Tacho spec={spec} />
+          <Tacho spec={live.you?.spec ?? spec} />
           <Keys single={spec.gears.length === 1} auto={auto} />
         </>
       )}
       <Calls />
+      {phase === 'map' && <MapSelect />}
       {phase === 'setup' && <Setup car={car} />}
-      {phase === 'result' && <Result car={car} rivalCar={rivalCar} />}
+      {phase === 'result' && <Result car={car} names={names} />}
     </div>
   )
 }

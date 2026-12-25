@@ -1,0 +1,79 @@
+/* ───── Start ekrani (Title.jsx) ───── */
+.hud > .tt {
+  position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: space-between;
+  padding: clamp(24px, 6vh, 64px) 24px clamp(26px, 4vh, 44px); font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif;
+  background: linear-gradient(180deg, rgba(5, 6, 11, 0.82), rgba(5, 6, 11, 0) 34%, rgba(5, 6, 11, 0) 46%, rgba(5, 6, 11, 0.9) 92%);
+}
+/* sahna tayyor bo'lguncha ko'cha chiroqlariga o'xshash fon, keyin mashina ochiladi */
+.tt::before {
+  content: ''; position: absolute; inset: 0; z-index: -1; transition: opacity 0.9s ease-out; opacity: 0;
+  background: radial-gradient(60% 34% at 50% 60%, rgba(185, 213, 50, 0.16), transparent), radial-gradient(40% 26% at 82% 40%, rgba(214, 40, 66, 0.2), transparent), #05060b;
+}
+.tt.wait::before { opacity: 1; }
+.tt h1 { margin: 0; font-family: var(--head); font-weight: 400; font-style: italic; font-size: clamp(44px, 6.4vw, 118px); line-height: 1; text-transform: uppercase; letter-spacing: 0.01em; text-shadow: 0 4px 26px #000; }
+.tt h1 b { font-weight: 400; color: var(--acc); }
+.tt-low { width: min(980px, 100%); display: flex; flex-direction: column; align-items: center; }
+.tt-need { width: 100%; border-radius: 10px; overflow: hidden; background: rgba(18, 21, 23, 0.86); border: 1px solid rgba(255, 255, 255, 0.18); }
+.tt-need h2 { margin: 0; padding: 7px 20px 8px; font-size: 22px; font-weight: 600; font-style: italic; color: #14181a; background: var(--acc); }
+.tt-need dl { margin: 0; display: grid; grid-template-columns: repeat(3, 1fr); }
+.tt-need dl > div { padding: 11px 20px 12px; }
+.tt-need dl > div + div { border-left: 1px solid rgba(255, 255, 255, 0.14); }
+.tt-need dt { font-size: 16px; color: #b9c2c4; }
+.tt-need dd { margin: 0; font-size: 24px; line-height: 1.12; }
+.tt-need dd small { display: block; font-size: 17px; color: #c9d1d3; }
+.tt-need dd.own { margin-top: 7px; font-size: 17px; color: #d3ef8a; }
+.tt-need p { margin: 0; padding: 8px 20px 10px; font-size: 17px; line-height: 1.2; color: #c9d1d3; background: rgba(120, 128, 131, 0.28); }
+.tt-need p.warn { color: #ffc37d; }
+.tt-start {
+  position: relative; margin-top: 20px; width: 360px; height: 66px; overflow: hidden; transform: skewX(-10deg); border-radius: 8px;
+  background: rgba(24, 28, 30, 0.94); border: 2px solid var(--acc); transition: filter 0.15s, box-shadow 0.15s;
+}
+.tt-start i { position: absolute; inset: 0; background: var(--acc); transform-origin: left; transition: transform 0.25s; }
+.tt-start span { position: relative; display: block; transform: skewX(10deg); font-family: var(--head); font-style: italic; font-size: 32px; letter-spacing: 3px; text-transform: uppercase; color: #11150a; }
+.tt-start:disabled { cursor: progress; }
+.tt-start:disabled i { opacity: 0.42; }
+.tt-start:disabled span { font-size: 20px; letter-spacing: 1px; color: #fff; }
+.tt-start:not(:disabled) { animation: ttPulse 1.7s ease-in-out infinite; }
+.tt-start:hover:not(:disabled) { filter: brightness(1.14); }
+@keyframes ttPulse { 50% { box-shadow: 0 0 34px rgba(185, 213, 50, 0.55); } }
+.tt-key { margin: 9px 0 0; font-size: 17px; color: #c9d1d3; }
+.tt-key kbd { font: inherit; padding: 0 8px 1px; border-radius: 5px; border: 1px solid rgba(255, 255, 255, 0.45); }
+
+/* ───── Asosiy menyu (MainMenu.jsx), "tn-" sinflari — styles.css dagi tuning menyusi ───── */
+.mm .tn-name small { display: block; font-size: 17px; color: #d5dcde; }
+.mm-car { min-width: 250px; padding: 5px 16px 7px; border-radius: 9px; background: rgba(18, 21, 23, 0.84); font-size: 23px; font-style: italic; }
+.mm-car small { display: block; font-size: 15px; color: #b9c2c4; }
+.mm-car em { margin-left: 12px; color: var(--rate); }
+
+/* Quti: o'yindagi "natijalar" oynasiga o'xshash */
+.mm-box { padding: 14px 20px 18px; border-radius: 10px; border: 2px solid var(--lime); background: rgba(16, 19, 21, 0.88); min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgba(185, 213, 50, 0.55) transparent; }
+.mm-box h2 { margin: 0 0 8px; font-size: 30px; line-height: 1.1; font-weight: 600; font-style: italic; color: var(--lime); }
+.st { width: min(600px, 100%); margin: auto auto auto 0; }
+.st-row { display: grid; grid-template-columns: 1fr 34px 190px 34px; align-items: center; gap: 10px; min-height: 58px; padding: 6px 12px; border-radius: 7px; border: 2px solid transparent; font-size: 22px; font-style: italic; }
+.st-row + .st-row { margin-top: 3px; }
+.st-row.on { border-color: var(--lime); background: rgba(150, 158, 161, 0.24); }
+.st-row small { display: block; font-size: 16px; line-height: 1.1; font-style: normal; color: #b9c2c4; }
+.st-row b { text-align: center; font-weight: 600; color: var(--lime); }
+.st-row .cs-arrow { width: 34px; height: 34px; }
+.st-vol { display: flex; gap: 4px; height: 26px; }
+.st-vol i { flex: 1; border-radius: 2px; background: rgba(255, 255, 255, 0.17); transform: skewX(-10deg); cursor: pointer; }
+.st-vol i.on { background: var(--rate); }
+
+.fr { width: min(880px, 100%); margin: auto; display: flex; flex-direction: column; }
+.fr-demo { margin: 0 0 10px; font-size: 17px; color: #ffc37d; }
+.fr-find { flex: none; width: 100%; padding: 9px 14px; font: inherit; font-size: 22px; color: var(--text); border-radius: 7px; border: 2px solid rgba(255, 255, 255, 0.4); background: rgba(150, 158, 161, 0.22); }
+.fr-find:focus-visible { outline: none; border-color: var(--lime); }
+.fr-find::placeholder { color: #aab3b5; }
+.fr-list { min-height: 0; height: 392px; margin-top: 10px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgba(185, 213, 50, 0.55) transparent; }
+.fr-list table { width: 100%; border-collapse: collapse; font-size: 20px; }
+.fr-list th { padding: 5px 12px; text-align: left; font-size: 17px; font-weight: 600; font-style: italic; color: #c9d1d3; background: rgba(120, 128, 131, 0.42); position: sticky; top: 0; backdrop-filter: blur(8px); }
+.fr-list td { padding: 7px 12px; border-bottom: 1px solid rgba(255, 255, 255, 0.1); font-variant-numeric: tabular-nums; }
+.fr-list tr.on td { background: rgba(185, 213, 50, 0.14); }
+.fr-list tr.on td:first-child { color: var(--lime); }
+.fr-list td i { display: inline-block; width: 10px; height: 10px; margin-right: 10px; border-radius: 50%; background: #596164; }
+.fr-list td i.online { background: var(--rate); }
+.fr-list td:last-child { width: 118px; text-align: right; }
+.fr-list td button { width: 100px; padding: 2px 8px; border-radius: 7px; border: 2px solid rgba(255, 255, 255, 0.4); font-size: 18px; }
+.fr-list td button.add { border-color: var(--acc); color: var(--acc); }
+.fr-list td button:hover { background: var(--acc); border-color: var(--acc); color: #14181a; }
+.fr-none { margin: 70px 0; text-align: center; font-size: 21px; color: #c9d1d3; }

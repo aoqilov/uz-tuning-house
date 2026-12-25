@@ -7,11 +7,13 @@
 // __LOCAL_MUSIC__ — video-music/ papkasi, faqat dev serverda (vite.config.js)
 const TRACKS = [...__LOCAL_MUSIC__, ...Object.values(import.meta.glob('./music/*.{mp3,ogg,m4a}', { eager: true, query: '?url', import: 'default' }))]
 const KEY = 'uz-tuning-ovoz'
+// sfx, music — yoqilganmi; sfxVol, musicVol — balandligi, 0…1
+const DEFAULTS = { sfx: true, music: true, sfxVol: 1, musicVol: 1 }
 const load = () => {
   try {
-    return { sfx: true, music: true, ...JSON.parse(localStorage.getItem(KEY)) }
+    return { ...DEFAULTS, ...JSON.parse(localStorage.getItem(KEY)) }
   } catch {
-    return { sfx: true, music: true }
+    return { ...DEFAULTS }
   }
 }
 export const audio = load()
@@ -175,12 +177,17 @@ export function musicStep(c, bus, n, t) {
 /* ── Ijro ── */
 
 let bus, step = 0, next = 0, timer, el, track = 0
+function setVolumes() {
+  if (sfxOut) sfxOut.gain.value = 0.9 * audio.sfxVol
+  if (musicOut) musicOut.gain.value = 0.34 * audio.musicVol
+  if (el) el.volume = 0.22 * audio.musicVol // tayyor qo'shiqlar baland yozilgan — menyu tovushlari eshitilib tursin
+}
 function startMusic() {
   if (!ctx || timer) return
   if (el) return void el.play().catch(() => {}) // o'chirib yoqilsa — to'xtagan joyidan
   if (TRACKS.length) {
     el = new Audio(TRACKS[track % TRACKS.length])
-    el.volume = 0.22 // tayyor qo'shiqlar baland yozilgan — menyu tovushlari eshitilib tursin
+    setVolumes()
     el.onended = () => ((el = null), track++, audio.music && startMusic())
     el.onerror = () => ((el = null), (TRACKS.length = 0), audio.music && startMusic()) // fayl ochilmasa — kodda yasalgani
     el.play().catch(() => {})
@@ -196,7 +203,7 @@ function startMusic() {
   tick()
   timer = setInterval(tick, 60)
 }
-function stopMusic() {
+export function stopMusic() {
   clearInterval(timer)
   timer = null
   el?.pause()
@@ -208,11 +215,10 @@ function unlock() {
     if (!AC) return
     ctx = new AC()
     sfxOut = ctx.createGain()
-    sfxOut.gain.value = 0.9
     sfxOut.connect(ctx.destination)
     musicOut = ctx.createGain()
-    musicOut.gain.value = 0.34
     musicOut.connect(ctx.destination)
+    setVolumes()
   }
   ctx.resume()
   if (audio.music) startMusic()
@@ -242,6 +248,7 @@ export function setAudio(patch) {
   try {
     localStorage.setItem(KEY, JSON.stringify(audio))
   } catch {}
+  setVolumes()
   if (audio.music) startMusic()
   else stopMusic()
   return { ...audio }

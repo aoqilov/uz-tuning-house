@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
-import { Lightformer, MeshReflectorMaterial } from '@react-three/drei'
+import { Lightformer } from '@react-three/drei'
 import * as THREE from 'three'
+import { Mirror } from './Mirror'
 
 // ─────────────────────────────────────────────────────────────────────────────
 //  "Underground" zali: 2000-yillar poyga o'yinlaridagi garaj kayfiyati.
@@ -279,7 +280,7 @@ export function UndergroundHall({ m }) {
     <group rotation-y={YAW}>
       <mesh rotation-x={-Math.PI / 2} position-y={FLOOR} receiveShadow>
         <planeGeometry args={[size, size]} />
-        <MeshReflectorMaterial
+        <Mirror
           map={tex.floor}
           blur={[300, 80]}
           resolution={1024}

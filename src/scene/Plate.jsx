@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
-import { useCarStore } from '../store'
+import { lightsOn, useCarStore } from '../store'
 import { PLATE_FONT_LOAD, PLATE_MM, PLATE_PX, drawPlate, plateOf } from '../plate'
 
 const [W, H] = PLATE_MM.map((v) => v / 1000) // metr
@@ -130,7 +130,7 @@ export function LicensePlates({ cfg }) {
   // Orqa nomer chirog'i
   const rear = mats.rear
   useFrame((_, dt) => {
-    rear.emissiveIntensity = THREE.MathUtils.damp(rear.emissiveIntensity, useStore.getState().lights ? 0.22 : 0, 6, dt)
+    rear.emissiveIntensity = THREE.MathUtils.damp(rear.emissiveIntensity, lightsOn(useStore.getState()) ? 0.22 : 0, 6, dt)
   })
 
   if (!cfg) return null

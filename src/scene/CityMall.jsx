@@ -1,8 +1,9 @@
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
-import { Lightformer, MeshReflectorMaterial } from '@react-three/drei'
+import { Lightformer } from '@react-three/drei'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { Mirror } from './Mirror'
 import { grain, rng, stains, street, texture } from './NightStreet'
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -728,7 +729,7 @@ export function CityMall({ m }) {
   return (
     <group ref={ref}>
       <mesh geometry={geo.ground} rotation-x={-Math.PI / 2} position-y={-0.004} receiveShadow>
-        <MeshReflectorMaterial
+        <Mirror
           map={tex.granite}
           roughnessMap={tex.wet}
           vertexColors

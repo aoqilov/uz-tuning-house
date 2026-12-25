@@ -18,7 +18,10 @@ public/parts/<id>.glb     siqilgan detallar
 src/parts/list/<id>.json  detal: slot, narx, material rollari, cars → har bir mashinadagi joylashuvi
 src/parts/slots.js        detal turlari (SLOTS) va material rollari (ROLES)
 src/data.js               mashinalar, ranglar, narxlar, kameralar
-src/menu.js               tuning menyusi daraxti (Kuzov, Bo'yoq, Maxsus, Salon); ko'rinishi — src/ui/Tune.jsx
+src/menu.js               tuning menyusi daraxti (Kuzov, Bo'yoq, Maxsus, Salon, Kuchaytirish); ko'rinishi — src/ui/Tune.jsx
+src/ui/Title.jsx, MainMenu.jsx  start ekrani va asosiy menyu (Friends.jsx, Settings.jsx); ekranlar — store.js → screen
+src/system.js             tizim talablari (NEEDS), grafika sifati (QUALITY), brauzer xotirasi
+src/friends.js            "Do'stlarim" — hozircha namuna ma'lumot
 src/sound.js              tovush va musiqa (o'z trekingiz — src/music/*.mp3)
 src/scene/CarParts.jsx    detallarni mashinaga o'rnatish
 src/scene/bodypaint.js    qismlarni alohida bo'yash va vinillar (mashinada: panels, vinylY)
@@ -26,7 +29,9 @@ src/scene/NightStreet.jsx  asosiy muhit "Tungi ko'cha" (fon kamera bilan burilad
 src/scene/CityMall.jsx    "Tashkent City" muhiti: savdo markazi maydoni (burilishi NightStreet dagi StreetYaw bilan bir xil)
 src/scene/wheels.js       disk modellari (o'lcham chegarasi: mashinaning wheelKit maydoni)
 src/scene/TrunkAudio.jsx  yukxona audiosi (BYD)
-src/race/                 drag poyga (1000 m): sim.js — fizika (sof JS), specs.js — mashina kuchi/vazni, race.js — holat va boshqaruv
+src/race/                 drag poyga (402/1000 m, 2–4 mashina): tracks.js — trassalar, polosalar, reklama matnlari; Street.jsx — Islom Karimov ko'chasi (karimov.json ← tools/kocha.mjs), buildings.js — undagi binolar, Highway.jsx — kunduzgi Yangi O'zbekiston yo'li (yangi.json ← tools/magistral.mjs; binolari olympic.js, quyosh va yer balandligi day.js), Pass.jsx — Qamchiq dovoni (qamchiq.json va tog' rasmlari ← tools/qamchiq.mjs; quyoshi moods.js), Track.jsx — eski tungi trassa; sim.js — fizika (sof JS), specs.js — mashina turi/kuchi/vazni (haqiqiy raqamlarga mos: `npm run race:check`), power.js — kuchaytirish, gears.js — kuchni uzatmalarga bo'lish, race.js — holat va boshqaruv
+tools/nexia.mjs           Nexia 2 modelini tayyorlash: qismlarga ajratish va yengillashtirish (npm run nexia)
+tools/leapmotor.mjs       Leapmotor C10 modelini tayyorlash: material va salon qismlarini ajratish (npm run leapmotor)
 tools/usta.mjs            usta paketi: chizma, 1:1 andoza, STL → usta/<detal>/ (npm run usta -- <detal>)
 tools/model/              inspect, part:add, part:fit, car:add, model:shot, model:check
 ```

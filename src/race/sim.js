@@ -7,11 +7,10 @@
 //  input: { gas, shift, nos } — shift bir qadamlik (tugma bosilgan payt)
 // ─────────────────────────────────────────────────────────────────────────────
 
-export const TRACK = 1000
+export const TRACK = 1000 // odatdagi masofa, m; boshqasi createRacer ga beriladi
 export const DT = 1 / 120
 const G = 9.81
-const NOS_TIME = 4 // to'la ballon necha soniyaga yetadi
-const NOS_POWER = 0.32 // dvigatel quvvatiga nisbatan
+export const NOS = { time: 4, power: 0.32 } // nitro: to'la ballon necha soniyaga yetadi va kuchi (dvigatel quvvatiga nisbatan)
 const REV_DOWN = 0.42 // neytralda gaz qo'yib yuborilsa aylanish tushishi, qizil chiziq ulushi/s
 export const PERFECT = [0.92, 0.985] // qizil chiziqqa nisbatan: shu oraliqda almashtirilsa — a'lo
 
@@ -29,8 +28,8 @@ const clamp = (v, a, b) => Math.min(b, Math.max(a, v))
 export const peakPower = (s) => Math.max(...s.torque.map(([n, t]) => (n * t * Math.PI) / 30))
 export const rpmAt = (s, gear, v) => (v / (2 * Math.PI * s.radius)) * 60 * s.gears[gear] * s.final
 
-export const createRacer = (spec) => ({
-  spec, x: 0, v: 0, a: 0, gear: 0, rpm: spec.idle, power: peakPower(spec),
+export const createRacer = (spec, track = TRACK) => ({
+  spec, track, x: 0, v: 0, a: 0, gear: 0, rpm: spec.idle, power: peakPower(spec),
   launched: false, start: null, // start: 'zor' | 'sust' | 'shataks'
   clutch: 0, bog: 0, spin: 0, // startdagi xato: sust — tortish kam, spin — g'ildirak shataksirashi
   cut: 0, boost: 0, limiter: false,
@@ -41,6 +40,13 @@ export const createRacer = (spec) => ({
 
 // Yetakchi g'ildiraklarga tushadigan og'irlik ulushi (tezlanishda og'irlik orqaga o'tadi)
 const load = (drive, a) => (drive === 'awd' ? 1 : drive === 'rwd' ? 0.58 + 0.2 * (a / G) : 0.61 - 0.2 * (a / G))
+
+/** Balon yerga ko'pi bilan uzata oladigan kuch (N), start tezlanishidagi og'irlik ko'chishi bilan */
+export function grip(s) {
+  let a = 0
+  for (let i = 0; i < 20; i++) a = (s.mu * G * load(s.drive, a)) / 1.05
+  return s.mu * s.mass * G * load(s.drive, a)
+}
 
 function launch(r, t) {
   const { launch: [lo, hi], redline } = r.spec
@@ -59,7 +65,7 @@ function launch(r, t) {
 export function step(r, input, t) {
   const s = r.spec
   const dt = DT
-  const { redline, idle } = s
+  const { redline, idle, nos = NOS } = s
 
   // Startda: neytralda gaz beriladi. Yashil chiroqda gaz bosilgan bo'lsa — jo'naydi
   if (!r.launched) {
@@ -101,12 +107,12 @@ export function step(r, input, t) {
     else if (sync >= redline) r.limiter = true
     else if (input.gas) {
       const ratio = s.gears[r.gear] * s.final
-      F = ((curve(s.torque, Math.max(want, 0)) * ratio * 0.9) / s.radius) * (1 - 0.85 * r.bog)
+      F = ((curve(s.torque, Math.max(want, 0)) * ratio * s.eff) / s.radius) * (1 - 0.85 * r.bog)
       if (r.boost) F *= 1.06
       if (input.nos && r.nos > 0) {
         r.nosOn = true
-        r.nos = Math.max(0, r.nos - dt / NOS_TIME)
-        F += (NOS_POWER * r.power) / Math.max(r.v, 9)
+        r.nos = Math.max(0, r.nos - dt / nos.time)
+        F += (nos.power * r.power) / Math.max(r.v, 9)
       }
     }
     r.boost = Math.max(0, r.boost - dt)
@@ -115,8 +121,11 @@ export function step(r, input, t) {
     // yer bilan tishlashish chegarasi; oshsa — g'ildirak shataksiraydi va kuch kamayadi
     const limit = s.mu * s.mass * G * load(s.drive, r.a) * (1 - 0.5 * r.spin)
     const over = Math.max(0, F / limit - 1)
-    if (over > 0) F = limit * (1 - 0.16 * Math.min(1, over))
+    // jazo tez to'yinadi: ortiqcha kuchni elektronika ushlaydi, kuchaytirilgan mashina sekinlashib qolmaydi
+    if (over > 0) F = limit * (1 - 0.04 * Math.min(1, over * 10))
     r.slip += (clamp(over * 1.2 + r.spin, 0, 1) - r.slip) * Math.min(1, dt * 12)
+    // zavod tezlik chegarasi (elektron): undan keyin faqat tezlikni ushlab turadi
+    if (s.vmax && r.v * 3.6 >= s.vmax) F = Math.min(F, drag)
   }
 
   r.a = (F - drag) / (s.mass * 1.05)
@@ -127,8 +136,8 @@ export function step(r, input, t) {
   const now = t + dt
   if (r.t100 === null && r.v >= 100 / 3.6) r.t100 = now
   if (r.t402 === null && r.x >= 402.336) r.t402 = now - (r.x - 402.336) / r.v
-  if (!done && r.x >= TRACK) {
-    r.finish = now - (r.x - TRACK) / r.v
+  if (!done && r.x >= r.track) {
+    r.finish = now - (r.x - r.track) / r.v
     r.trap = r.v
   }
 }
@@ -155,6 +164,20 @@ export const aiInput = (p, r, t) => ({
 
 // Avtomat quti (o'yinchi tanlasa): ishonchli, lekin a'lo almashtirmaydi
 export const autoShift = (r) => r.rpm >= r.spec.redline * 0.9
+
+// Mashinaning o'z ko'rsatkichi: a'lo start va almashtirish, nitrosiz. to — shu tezlikkacha (km/soat), aks holda butun yo'lak
+export function measure(spec, to) {
+  const r = createRacer(spec)
+  r.rpm = (spec.launch[0] + spec.launch[1]) / 2
+  const at = {}
+  for (let t = 0; r.finish === null && t < 90; t += DT) {
+    step(r, { gas: true, shift: r.rpm >= redlineShift * spec.redline, nos: false }, t)
+    for (const v of [96.56, 100, 200]) if (!at[v] && r.v * 3.6 >= v) at[v] = t + DT
+    if (to && at[to]) break
+  }
+  return { t60: at[96.56], t100: at[100], t200: at[200], t402: r.t402, t1000: r.finish, trap: r.trap * 3.6, gear: r.gear + 1 }
+}
+const redlineShift = (PERFECT[0] + PERFECT[1]) / 2
 
 // Poygani oxirigacha hisoblab, natijasini oladi (raqib hali yo'lda bo'lsa ham jadvalda vaqti chiqadi)
 export function runOut(racer, inputOf, t) {

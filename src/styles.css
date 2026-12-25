@@ -263,6 +263,56 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--acc2); outl
 .slider span { display: flex; justify-content: space-between; }
 .slider b { color: var(--lime); }
 .slider input { width: 100%; accent-color: #6cc52b; margin: 6px 0 0; }
+.tn-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px 26px; padding: 8px 18px 11px; border-radius: 9px; background: rgba(18, 21, 23, 0.84); font-size: 17px; font-style: italic; }
+.tn-stats span { display: flex; justify-content: space-between; align-items: baseline; color: #c9d1d3; }
+.tn-stats b { font-size: 22px; color: #fff; font-variant-numeric: tabular-nums; }
+.tn-stats em { font-size: 18px; color: var(--rate); }
+.tn-stats em.worse { color: var(--inst); }
+.tn-stats p { position: relative; height: 7px; margin: 4px 0 0; border-radius: 4px; background: rgba(255, 255, 255, 0.14); }
+.tn-stats i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 4px; background: var(--rate); transition: width 0.35s; }
+.tn-stats i.was { background: #dfe6e8; z-index: 1; height: 3px; top: 2px; }
+.tn-tip { grid-column: 1 / -1; padding: 0; text-align: left; font-size: 16px; color: #f3d9b4; }
+.tn-tip u { margin-left: 10px; color: var(--lime); text-underline-offset: 3px; }
+.tn-tip:hover u { color: #fff; }
+
+/* Kuchni uzatmalarga bo'lish (ui/GearPanel.jsx) */
+.tn-panel.gr { width: clamp(400px, 27vw, 500px); padding-bottom: 0; background: rgba(20, 24, 26, 0.94); }
+.gr-plot { position: relative; }
+.gr-plot svg { display: block; width: 100%; height: auto; }
+.gr-plot text { fill: #aeb8bb; font-size: 13px; font-variant-numeric: tabular-nums; }
+.gr-plot .no { fill: #fff; font-size: 16px; font-weight: 600; font-style: italic; paint-order: stroke; stroke: #14181a; stroke-width: 3px; }
+.gr-plot path { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.gr-plot .grid { stroke: rgba(255, 255, 255, 0.08); stroke-width: 1; }
+.gr-plot .top { stroke: rgba(223, 230, 232, 0.5); }
+.gr-plot .grip { stroke: #4a90e2; stroke-dasharray: 7 5; }
+.gr-plot .gear { stroke: #6fa81f; }
+.gr-plot .gear.on { stroke: var(--lime); stroke-width: 3.5; }
+.gr-plot .cross { stroke: rgba(255, 255, 255, 0.4); stroke-width: 1; }
+.gr-plot circle { fill: #fff; stroke: #14181a; stroke-width: 2; }
+.gr-tip { position: absolute; top: 8px; display: grid; padding: 6px 10px; border-radius: 6px; background: rgba(8, 10, 11, 0.94); font-size: 15px; line-height: 1.25; white-space: nowrap; pointer-events: none; }
+.gr-tip b { font-size: 17px; }
+.gr-legend { display: flex; justify-content: center; gap: 14px; padding-top: 4px; font-size: 14px; color: #c3cbcd; white-space: nowrap; }
+.gr-legend span { display: flex; align-items: center; gap: 6px; }
+.gr-legend i { width: 18px; border-top: 2px solid #6fa81f; }
+.gr-legend .top { border-color: rgba(223, 230, 232, 0.5); }
+.gr-legend .grip { border-top: 2px dashed #4a90e2; }
+.gr-rules { list-style: none; display: grid; gap: 4px; margin: 10px 0; padding: 0; font-size: 16px; line-height: 1.15; }
+.gr-rules li { display: flex; gap: 9px; }
+.gr-rules b { flex: none; width: 18px; height: 18px; display: grid; place-items: center; border-radius: 50%; font-size: 13px; background: var(--rate); color: #14181a; }
+.gr-rules .bad b { background: var(--inst); }
+.gr-rows label { display: grid; grid-template-columns: 16px 1fr 92px 38px; align-items: center; gap: 10px; height: 27px; font-size: 17px; font-style: italic; }
+.gr-rows .idle { opacity: 0.5; }
+.gr-rows input { width: 100%; margin: 0; accent-color: #6cc52b; }
+.gr-rows span { text-align: right; font-variant-numeric: tabular-nums; }
+.gr-rows small { font-size: 14px; text-align: right; color: #aeb8bb; font-variant-numeric: tabular-nums; }
+.gr-buttons { display: grid; grid-template-columns: 1.3fr 1fr 1fr 1fr; gap: 7px; }
+.gr-foot { position: sticky; bottom: 0; margin-top: 6px; padding: 7px 0 11px; background: #14181a; }
+.gr-buttons button { min-height: 34px; font-size: 18px; border: 2px solid rgba(255, 255, 255, 0.5); border-radius: 9px; background: rgba(12, 15, 16, 0.9); }
+.gr-buttons .main { border-color: var(--acc); color: var(--acc); }
+.gr-buttons button:hover:not(:disabled) { background: var(--acc); border-color: var(--acc); color: #14181a; }
+.gr-buttons button:disabled { opacity: 0.4; cursor: default; }
+.gr .hint { margin-top: 7px; }
+
 .tn-actions { position: relative; display: flex; justify-content: space-between; align-items: center; gap: 14px; }
 .tn-sum { min-width: 230px; padding: 5px 16px; border-radius: 9px; text-align: left; background: rgba(18, 21, 23, 0.84); font-size: 22px; }
 .tn-sum small { display: block; font-size: 14px; color: #b9c2c4; }

@@ -1,15 +1,17 @@
-import { Suspense, lazy, useEffect, useMemo, useRef } from 'react'
+import { Suspense, lazy, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
-import { OrbitControls } from '@react-three/drei'
+import { OrbitControls, useProgress } from '@react-three/drei'
 import { Bloom, EffectComposer, N8AO, ToneMapping, Vignette } from '@react-three/postprocessing'
 import { ToneMappingMode } from 'postprocessing'
 import * as THREE from 'three'
 import { CARS, MOODS, VIEWS, viewOf, viewsFor } from '../data'
 import { useActiveCar, useStore } from '../store'
+import { QUALITY, gpuName } from '../system'
 import { Car } from './Car'
 import { MallPodium } from './CityMall'
 import { Garage, TurntableRing } from './Garage'
 import { street, StreetPodium, StreetYaw } from './NightStreet'
+import { INNER_LAYER } from './optimize'
 
 // Drag poyga — faqat kirilganda yuklanadi
 const RaceScene = lazy(() => import('../race/RaceScene').then((m) => ({ default: m.RaceScene })))
@@ -43,7 +45,7 @@ function useInside() {
 // Asosiy, soya tashlovchi yorug'lik. Dunyoga bog'langan (mashina aylansa, soyalar ham o'zgaradi);
 // "Tungi ko'cha"da esa ko'chaga: u kamera bilan burilganda nur ham buriladi.
 // Oynalar soya tashlamagani uchun salonga deraza va lyukdan nur "dog'lari" tushadi.
-function KeyLight() {
+function KeyLight({ size }) {
   const ref = useRef()
   const { sun, street: turns } = MOODS[useStore((s) => s.mood)]
   const local = useMemo(() => new THREE.Vector3(...sun.pos), []) // eslint-disable-line react-hooks/exhaustive-deps
@@ -67,7 +69,7 @@ function KeyLight() {
       position={sun.pos}
       intensity={0}
       castShadow
-      shadow-mapSize={[2048, 2048]}
+      shadow-mapSize={[size, size]}
       shadow-bias={-0.0003}
       shadow-normalBias={0.025}
       shadow-radius={4}
@@ -98,26 +100,31 @@ function DomeLight() {
 // Ekran fazosidagi soya (ambient occlusion): burchaklar, choklar, o'rindiq oralig'i qorayadi
 function Effects({ race }) {
   const inside = useInside()
+  const quality = useStore((s) => s.quality)
+  const daylight = useStore((s) => s.daylight)
+  const { ao, msaa } = QUALITY[quality]
   // poygada AO kerak emas (hammasi harakatda) — kadr tezligi muhimroq.
   // key shart: bitta composer ichida AO olib tashlansa, u eski kadrda qotib qoladi
   if (race)
     return (
-      <EffectComposer key="race" multisampling={4}>
+      <EffectComposer key={`race-${quality}`} multisampling={msaa}>
         <Bloom mipmapBlur luminanceThreshold={1} intensity={0.7} />
         <ToneMapping mode={ToneMappingMode.NEUTRAL} />
-        <Vignette offset={0.25} darkness={0.62} />
+        <Vignette offset={0.25} darkness={daylight ? 0.3 : 0.62} />
       </EffectComposer>
     )
   return (
-    <EffectComposer key="garage" multisampling={4}>
-      <N8AO
-        quality="medium"
-        halfRes={!inside}
-        depthAwareUpsampling
-        aoRadius={inside ? 0.28 : 0.9}
-        distanceFalloff={inside ? 0.4 : 1}
-        intensity={inside ? 2.4 : 2.2}
-      />
+    <EffectComposer key={`garage-${quality}`} multisampling={msaa}>
+      {ao && (
+        <N8AO
+          quality="medium"
+          halfRes={!inside}
+          depthAwareUpsampling
+          aoRadius={inside ? 0.28 : 0.9}
+          distanceFalloff={inside ? 0.4 : 1}
+          intensity={inside ? 2.4 : 2.2}
+        />
+      )}
       <Bloom mipmapBlur luminanceThreshold={1} intensity={0.75} />
       {/* NEUTRAL (Khronos PBR) — bo'yoq ranglarini buzmaydi, konfiguratorlar uchun eng to'g'ri */}
       <ToneMapping mode={ToneMappingMode.NEUTRAL} />
@@ -190,19 +197,77 @@ function CameraRig() {
   return null
 }
 
+// Mashina ko'rinishidan oldin shaderlari yashirin holda, hammasi birdaniga (parallel) yig'iladi. Aks holda brauzer ularni
+// birinchi kadrda bittalab yig'adi va sahifa bir necha soniya qotadi. Birinchi ochilishda butun sahna kutadi: garaj
+// shaderlari ham mashina chiroqlari soniga bog'liq — alohida yig'ilsa, ikki marta yig'ilar edi.
+let opened = false
+function Curtain() {
+  const scene = useThree((s) => s.scene)
+  useLayoutEffect(() => {
+    if (!opened) scene.visible = false
+    return () => void (scene.visible = true)
+  }, [scene])
+  return null
+}
+function Warmup({ car }) {
+  const { gl, scene, camera } = useThree()
+  const state = useRef(null)
+  useLayoutEffect(() => {
+    const hidden = opened ? car.current : scene
+    const st = (state.current = { step: 'load', quiet: 0, hidden })
+    hidden.visible = false
+    useStore.setState({ warming: true })
+    return () => {
+      st.step = 'off'
+      hidden.visible = true
+      useStore.setState({ warming: false })
+    }
+  }, [car, scene])
+  useFrame(() => {
+    const st = state.current
+    if (st.step !== 'load' || !scene.environment) return
+    st.quiet = useProgress.getState().active ? 0 : st.quiet + 1 // havoladagi detallar ham yuklanib bo'lsin
+    if (st.quiet < 3) return
+    st.step = 'compile'
+    // shader varianti chizish joyiga bog'liq: Effects ham oraliq buferga chizadi
+    const target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType })
+    const was = gl.getRenderTarget()
+    st.hidden.visible = true
+    gl.setRenderTarget(target)
+    const job = gl.compileAsync(scene, camera)
+    gl.setRenderTarget(was)
+    st.hidden.visible = false
+    target.dispose()
+    job.catch(() => {}).then(() => {
+      if (st.step !== 'compile') return
+      st.step = 'done'
+      st.hidden.visible = opened = true
+      useStore.setState({ warming: false })
+    })
+  })
+  return null
+}
+
 export function Scene() {
   const car = useActiveCar()
   // tanlash ekranida 3D modeli yo'q mashina turganda podium bo'sh qoladi
   const mood = MOODS[useStore((s) => s.mood)]
   const empty = useStore((s) => s.screen === 'select' && !CARS[s.carIndex].url)
   const race = useStore((s) => s.screen === 'race')
+  const holder = useRef()
+  const { dpr, shadow } = QUALITY[useStore((s) => s.quality)]
   return (
     <Canvas
-      dpr={[1, 1.75]}
+      dpr={dpr}
       shadows="percentage"
       gl={{ preserveDrawingBuffer: true, antialias: false }}
-      // faqat ishlab chiqishda: brauzer konsolidan o'lchash va suratga olish uchun
-      onCreated={(s) => import.meta.env.DEV && (window.__three = s)}
+      // __three — faqat ishlab chiqishda: brauzer konsolidan o'lchash va suratga olish uchun
+      onCreated={(s) => {
+        s.camera.layers.enable(INNER_LAYER)
+        s.raycaster.layers.enable(INNER_LAYER)
+        useStore.getState().setGpu(gpuName(s.gl.getContext()))
+        if (import.meta.env.DEV) window.__three = s
+      }}
       camera={{ position: VIEWS.intro.pos, fov: 36, near: 0.05, far: 120 }}
     >
       {race ? (
@@ -211,13 +276,17 @@ export function Scene() {
         </Suspense>
       ) : (
         <>
+          <Curtain />
           <Suspense fallback={null}>
             <Garage />
             <Turntable>
               {/* mashina almashganda garaj ko'rinib turadi, faqat mashina yuklanadi */}
               <Suspense fallback={null}>
                 <group visible={!empty}>
-                  <Car key={car.id} cfg={car} />
+                  <group ref={holder}>
+                    <Car key={car.id} cfg={car} />
+                  </group>
+                  <Warmup key={`${car.id}-warm`} car={holder} />
                 </group>
               </Suspense>
               <TurntableRing />
@@ -236,7 +305,7 @@ export function Scene() {
           <CameraRig />
           <StreetTurn />
 
-          <KeyLight />
+          <KeyLight key={shadow} size={shadow} />
           <DomeLight />
         </>
       )}

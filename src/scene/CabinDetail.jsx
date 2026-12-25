@@ -6,6 +6,7 @@ import { useCarStore } from '../store'
 import { DOOR_STITCH, doorGeometries } from './doors'
 import { Seats } from './Seats.jsx'
 import { SteeringWheel } from './SteeringWheel'
+import { mergeStatic, toInner } from './optimize'
 
 // BYD saloni uchun haqiqiy geometriyali detallar: ekranlar, deflektor, selektor, stakan joyi, rul tugmalari,
 // eshik tirsakliklari, tikuvlar. Joylashuv — model yuzasidan o'lchangan (metr). Materiallar: cabin.js
@@ -130,6 +131,17 @@ function Console({ m }) {
   )
 }
 
+// Yuzdan ortiq mayda qism (qovurg'a, tugma, ramka) o'nlab emas, material soniga teng chizishda chiqadi
+function Merged({ children }) {
+  const ref = useRef()
+  useLayoutEffect(() => {
+    const undo = mergeStatic(ref.current)
+    toInner(ref.current)
+    return undo
+  }, [])
+  return <group ref={ref}>{children}</group>
+}
+
 // Tikuv: yo'l bo'ylab kichik iplar (bitta InstancedMesh)
 const _o = new THREE.Object3D()
 function Stitches({ paths, m, step = 0.0075 }) {
@@ -169,7 +181,7 @@ function Doors({ m, doors }) {
   return doors.map(({ key, inner }) => (
     <Fragment key={key}>
       {createPortal(
-        <group>
+        <group ref={toInner}>
           {Object.entries(geos[key]).map(([mat, g]) => (
             <mesh key={mat} geometry={g} material={m[mat]} receiveShadow />
           ))}
@@ -196,25 +208,27 @@ export function CabinDetail({ m, doors, steer }) {
 
   return (
     <group>
-      {/* markaziy ekran */}
-      <group position={[0, 1.156, -0.5705]} rotation-x={tilt(0.48, 0.88)}>
-        <B s={[0.326, 0.2, 0.016]} p={[0, 0, -0.004]} m={m.gloss} r={0.006} />
-        <mesh geometry={plane} material={m.screen} position-z={0.0045} scale={[0.31, 0.1824, 1]} />
-      </group>
-      {/* asboblar paneli */}
-      <group position={[-0.392, 1.094, -0.651]} rotation-x={tilt(0.38, 0.92)}>
-        <mesh geometry={clusterShape} material={m.gloss} position-z={-0.002} scale={[1.04, 1.1, 1]} />
-        <mesh geometry={clusterShape} material={m.cluster} />
-      </group>
-      {/* yo'lovchi oldidagi nurli panel */}
-      <group position={[0.37, 1.108, -0.6335]} rotation={[tilt(0.44, 0.89), 0.11, 0, 'YXZ']}>
-        <mesh geometry={plane} material={m.bars} scale={[0.36, 0.076, 1]} />
-      </group>
-      <CenterVent m={m} />
-      <Console m={m} />
-      <Seats m={m} />
+      <Merged>
+        {/* markaziy ekran */}
+        <group position={[0, 1.156, -0.5705]} rotation-x={tilt(0.48, 0.88)}>
+          <B s={[0.326, 0.2, 0.016]} p={[0, 0, -0.004]} m={m.gloss} r={0.006} />
+          <mesh geometry={plane} material={m.screen} position-z={0.0045} scale={[0.31, 0.1824, 1]} />
+        </group>
+        {/* asboblar paneli */}
+        <group position={[-0.392, 1.094, -0.651]} rotation-x={tilt(0.38, 0.92)}>
+          <mesh geometry={clusterShape} material={m.gloss} position-z={-0.002} scale={[1.04, 1.1, 1]} />
+          <mesh geometry={clusterShape} material={m.cluster} />
+        </group>
+        {/* yo'lovchi oldidagi nurli panel */}
+        <group position={[0.37, 1.108, -0.6335]} rotation={[tilt(0.44, 0.89), 0.11, 0, 'YXZ']}>
+          <mesh geometry={plane} material={m.bars} scale={[0.36, 0.076, 1]} />
+        </group>
+        <CenterVent m={m} />
+        <Console m={m} />
+        <Seats m={m} />
+        <Stitches paths={ARM_STITCH} m={m.stitch} />
+      </Merged>
       {steer && <SteeringWheel m={m} cfg={steer} />}
-      <Stitches paths={ARM_STITCH} m={m.stitch} />
       <Doors m={m} doors={doors} />
     </group>
   )

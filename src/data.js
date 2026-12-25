@@ -1,6 +1,8 @@
 import { SLOTS } from './parts/slots'
 import { activeParts, hasTrim, partOf } from './parts'
 import { DEFAULT_STEER, steerItems } from './steering'
+import { STOCK_POWER } from './race/power'
+import { hasOwnGears, kindOf, partsOf } from './race/specs'
 
 // ─────────────────────────────────────────────────────────────
 //  Barcha sozlamalar, narxlar va statlar shu yerda.
@@ -204,10 +206,154 @@ const MALIBU = {
   },
 }
 
+// Bo'laklar va material nomlarini tools/nexia.mjs beradi
+const NEXIA_2 = {
+  id: 'nexia-2',
+  name: 'Daewoo Nexia 2',
+  brand: 'Daewoo', model: 'Nexia 2', shape: 'sedan',
+  tag: '1.6 DOHC · 109 O.K.',
+  url: '/models/nexia-2.glb',
+  credit: '3D model: “Daewoo Nexia 2” — Q.SARDOR (Sketchfab), CC BY 4.0. O\'zgartirilgan: yengillashtirilgan, materiallari ajratilgan.',
+  normalize: { length: 4.492, flip: false },
+  defaultPaint: '#e6e8ea',
+  parts: {
+    body: { mats: ['CarPaint'] },
+    glass: { mats: ['Window'] },
+    rims: { mats: ['Rim'] },
+    headlights: { mats: ['HeadLens', 'FogLens'] },
+    taillights: { mats: ['TailRed', 'TailStop'] },
+    interior: { mats: ['Seat', 'Cabin', 'Steering'] },
+    zones: { seats: { mats: ['Seat'] }, dash: { mats: ['Cabin'] }, steering: { mats: ['Steering'] } },
+  },
+  salonTint: true,
+  zones: ['seats', 'dash', 'steering'],
+  zoneNames: { dash: 'Panel, eshik va shift' }, // modelda bitta yaxlit bo'lak
+  zoneStock: { seats: '#5a5c60', dash: '#46484c', steering: '#1c1d20' },
+  wheels: { split: { nodes: [/^wheel_/] }, hub: 'Tire' },
+  wheelKit: { width: 185, stock: { inch: 14, tire: 58 }, inch: [14, 17], tire: [57, 61], fit: 0.693, mesh: { tire: ['Tire'], brake: ['Caliper', 'BrakeDisk'], badge: [] } },
+  panels: {
+    hood: { outline: [[0, -2.108], [0.2, -2.1], [0.345, -2.076], [0.5, -2.015], [0.64, -1.946], [0.652, -1.75], [0.662, -1.5], [0.672, -1.2], [0.679, -0.87], [0, -0.87]] },
+    roof: { box: [[-0.56, 1.25, -0.37], [0.56, 1.5, 1.09]] },
+    trunk: { box: [[-0.67, 0.69, 1.5], [0.67, 1.13, 2.16]] },
+  },
+  vinylY: [0.27, 0.9],
+  tailGlow: 1.6,
+  headlightPos: [0.56, 0.64, -2.05],
+  ambientPos: [0, 0.9, -0.3],
+  neonSize: [3.1, 6.2],
+  plates: { front: { y: 0.447, z: -2.26 }, rear: { y: 0.827, z: 2.16 } },
+  views: {
+    rims: { pos: [-2.7, 0.6, -2.6], target: [-0.72, 0.3, -1.31] },
+    tires: { pos: [2.7, 0.6, -2.6], target: [0.72, 0.3, -1.31] },
+    interior: { pos: [0.12, 1.16, 0.3], target: [-0.1, 0.9, -0.6], close: true, fov: 64 },
+    salon_seats: { pos: [0.08, 1.14, -0.42], target: [0.02, 0.72, 0.6], close: true, fov: 78 },
+    salon_steering: { pos: [-0.28, 1.12, 0.2], target: [-0.34, 0.86, -0.6], close: true, fov: 56 },
+  },
+}
+
+// Material nomlarini tools/leapmotor.mjs beradi
+const LEAPMOTOR_C10 = {
+  id: 'leapmotor-c10',
+  name: 'Leapmotor C10',
+  brand: 'Leapmotor', model: 'C10', shape: 'suv',
+  tag: 'ELEKTRO · 218 O.K.',
+  url: '/models/leapmotor-c10.glb',
+  credit: '3D model: “Leapmotors C10” — GARAGISTA (Sketchfab), CC BY 4.0. O\'zgartirilgan: qismlari va materiallari ajratilgan.',
+  normalize: { length: 4.739, flip: true },
+  defaultPaint: '#a9b8ae',
+  parts: {
+    body: { mats: ['CarPaint', 'interior_paint'] },
+    glass: { mats: ['Window'] },
+    rims: { mats: ['Rim'] },
+    headlights: { mats: ['HeadLED'] },
+    taillights: { mats: ['TailLED'] },
+    interior: { mats: ['Leather', 'DashLeather', 'Steering', 'Headliner', 'Carpet', 'DoorPanel', 'CabinPlastic', 'CabinTrim', 'TrunkPanel'] },
+    zones: { seats: { mats: ['Leather'] }, dash: { mats: ['DashLeather', 'CabinPlastic'] }, steering: { mats: ['Steering'] }, doors: { mats: ['DoorPanel'] }, headliner: { mats: ['Headliner'] }, floor: { mats: ['Carpet'] } },
+    hide: { mats: ['Plate'] },
+  },
+  salonTint: true,
+  zones: ['seats', 'dash', 'steering', 'doors', 'headliner', 'floor'],
+  zoneStock: { seats: '#3a3a3d', dash: '#3a3a3d', steering: '#2c2c2e', doors: '#3f4043', headliner: '#c0c0c0', floor: '#38383a' },
+  wheels: { split: ['Tire', 'Rim', 'BrakeDisk', 'Caliper'], hub: 'Tire' },
+  wheelKit: { width: 245, stock: { inch: 20, tire: 72 }, inch: [18, 22], tire: [69, 75], fit: 0.97, mesh: { tire: ['Tire'], brake: ['Caliper', 'BrakeDisk'], badge: [] } },
+  panels: {
+    hood: { outline: [[0, -2.233], [0.2, -2.227], [0.4, -2.209], [0.5, -2.18], [0.6, -2.14], [0.7, -2.067], [0.75, -1.996], [0.8, -1.891], [0.82, -1.773], [0.84, -1.653], [0.848, -1.467], [0.843, -1.307], [0.825, -1.24], [0.8, -1.193], [0.72, -1.16], [0.6, -1.199], [0.48, -1.233], [0.35, -1.253], [0, -1.269]] },
+    trunk: { box: [[-0.69, 0.68, 1.58], [0.69, 1.64, 2.37]] },
+  },
+  vinylY: [0.3, 1.12],
+  headlightPos: [0.7, 0.8, -2.2],
+  ambientPos: [0, 1.0, -0.3],
+  neonSize: [3.4, 6.6],
+  plates: { front: { y: 0.53, z: -2.37 }, rear: { y: 0.53, z: 2.36 } },
+  views: {
+    rims: { pos: [-3.0, 0.66, -2.9], target: [-0.83, 0.36, -1.44] },
+    tires: { pos: [3.0, 0.66, -2.9], target: [0.83, 0.36, -1.44] },
+    interior: { pos: [0.16, 1.32, 0.2], target: [-0.1, 1.02, -0.6], close: true, fov: 66 },
+    salon_seats: { pos: [0.1, 1.32, -0.45], target: [0.02, 0.84, 0.6], close: true, fov: 78 },
+    salon_steering: { pos: [-0.34, 1.3, 0.02], target: [-0.4, 1.04, -0.7], close: true, fov: 56 },
+    salon_doors: { pos: [0.3, 1.26, 0.05], target: [-0.75, 0.86, -0.42], close: true, fov: 64 },
+    salon_headliner: { pos: [0.05, 1.0, -0.3], target: [0, 1.5, 0.75], close: true, fov: 82 },
+    salon_floor: { pos: [0.25, 1.3, 0.1], target: [0.42, 0.4, -0.7], close: true, fov: 66 },
+  },
+}
+
+// Sinov uchun qo'shilgan: modelning muallifi va litsenziyasi aniqlanmagan (README ga qarang)
+const ZEEKR = {
+  id: 'zeekr-001',
+  name: 'Zeekr 001',
+  brand: 'Zeekr', model: '001', shape: 'sedan',
+  tag: 'ELEKTRO · 2023 MODELI',
+  url: '/models/zeekr-001.glb',
+  credit: '3D model: “2023 Geely Zeekr 001 with interior”. Litsenziyasi tekshirilmagan, faqat sinov uchun.',
+  normalize: { length: 4.97, flip: true },
+  defaultPaint: '#d9dcdf',
+  // material nomlarini tools/blender/make_zeekr.py beradi
+  parts: {
+    body: { mats: ['CarPaint'] },
+    glass: { mats: ['Glass'] },
+    rims: { mats: ['RimFace', 'RimDark', 'RimEdge'] },
+    headlights: { mats: ['HeadLED'] },
+    taillights: { mats: ['TailStrip', 'TailRed', 'TailLens'] },
+    interior: { mats: ['SeatLeather', 'TrimLeather', 'DashLeather', 'CabinPlastic'] },
+    zones: {
+      seats: { mats: ['SeatLeather'] },
+      lower: { mats: ['TrimLeather'] }, // panel pasti, tirsaklik, eshik o'rtasidagi charm
+      dash: { mats: ['DashLeather'] }, // old panel usti, eshik tepasi va pasti, rul
+    },
+    hide: { mats: ['Plate'] },
+  },
+  salonTint: true,
+  zones: ['seats', 'dash', 'lower'],
+  zoneStock: { seats: '#b8683a', dash: '#262f3b', lower: '#a9582c' },
+  wheels: { split: ['RimFace', 'RimDark', 'RimEdge', 'Brake', 'Tire'], hub: 'Tire' },
+  wheelKit: { width: 255, stock: { inch: 21, tire: 76 }, inch: [19, 22], tire: [72, 78], fit: 1.148, mesh: { tire: ['Tire'], brake: ['Brake'], badge: [] } },
+  panels: {
+    hood: { box: [[-0.9, 0.72, -2.4], [0.9, 1.1, -1.1]] },
+    roof: { box: [[-0.75, 1.3, -0.7], [0.75, 1.6, 1.9]] },
+    trunk: { box: [[-0.75, 0.7, 1.35], [0.75, 1.55, 2.5]] },
+    mirrors: { box: [[0.86, 1.0, -0.92], [1.16, 1.3, -0.5]] },
+  },
+  vinylY: [0.3, 1.0],
+  headlightPos: [0.75, 0.72, -2.3],
+  ambientPos: [0, 0.95, -0.3],
+  neonSize: [3.4, 6.8],
+  plates: { front: { y: 0.56, z: -2.49 }, rear: { y: 0.6, z: 2.468 } },
+  views: {
+    rims: { pos: [-2.9, 0.65, -2.9], target: [-0.84, 0.4, -1.57] },
+    tires: { pos: [2.9, 0.65, -2.9], target: [0.84, 0.4, -1.57] },
+    interior: { pos: [0, 1.24, 0.12], target: [-0.04, 0.98, -0.6], close: true, fov: 62 },
+    salon_seats: { pos: [0.35, 1.25, -0.5], target: [0.03, 0.75, 0.6], close: true, fov: 72 },
+    salon_console: { pos: [0, 1.28, 0.16], target: [0.02, 0.82, -0.6], close: true, fov: 68 },
+  },
+}
+
 export const CARS = [
   BYD_SONG_PLUS,
   MALIBU,
+  NEXIA_2,
+  LEAPMOTOR_C10,
   FERRARI,
+  ZEEKR,
   { id: 'nexia3', name: 'Nexia 3', brand: 'Chevrolet', model: 'Nexia 3', shape: 'sedan', tag: '3D MODEL KERAK' },
   { id: 'cobalt', name: 'Cobalt', brand: 'Chevrolet', model: 'Cobalt', shape: 'sedan', tag: '3D MODEL KERAK' },
   { id: 'gentra', name: 'Gentra', brand: 'Chevrolet', model: 'Gentra', shape: 'sedan', tag: '3D MODEL KERAK' },
@@ -317,7 +463,7 @@ export const RIM_MODELS = {
   deepmesh: { label: "Chuqur to'r", price: 16_000_000 },
   classic: { label: 'Klassik', price: 13_500_000 },
 }
-export const RIM_SIZES = [17, 18, 19, 20, 21, 22]
+export const RIM_SIZES = [14, 15, 16, 17, 18, 19, 20, 21, 22]
 const STOCK_WHEEL = { inch: 19, tire: 72 } // wheelKit'i yo'q mashina uchun
 
 // Shu mashinadagi disk modeli, disk (dyuym) va balon (sm) o'lchami. wheelKit yo'q bo'lsa — zavod holati
@@ -381,6 +527,9 @@ export const SALON_ZONES = {
   floor: { label: 'Pol gilami', price: 1_500_000, view: 'salon_floor' },
   trim: { label: 'Bezak qatori', price: 1_500_000, view: 'interior', accent: true },
 }
+
+// Zona nomi; mashinada bo'laklar yaxlit bo'lsa — o'z nomi bilan (zoneNames)
+export const zoneLabel = (car, z) => car.zoneNames?.[z] ?? SALON_ZONES[z].label
 
 // Qoplama materiallari (teksturasi — scene/surfaces.js). k — zona narxining shuncha ulushi qo'shiladi
 export const SALON_MATS = {
@@ -524,6 +673,8 @@ export const DEFAULT_BUILD = {
   audioColor: '#1f6bff',
   ambient: false,
   ambientColor: '#7c4dff',
+  power: STOCK_POWER, // kuchaytirish: 'stock' | 's1' | 's2' (race/power.js)
+  gears: '', // uzatma nisbatlari (race/gears.js); '' — zavod
   plate: true, // davlat raqami o'rnatilgan
   plateType: 'shaxsiy',
   plateRegion: '01',
@@ -534,6 +685,8 @@ export const DEFAULT_BUILD = {
 export const VIEWS = {
   intro: { pos: [-10, 3.8, -11], target: [0, 0.5, 0] },
   home: { pos: [-4.6, 1.5, -5.3], target: [0, 0.55, 0] },
+  title: { pos: [3.7, 0.95, -7.0], target: [0, 0.38, 0], fov: 38 }, // start ekrani: pastdan, old tomondan
+  menu: { pos: [4.3, 1.45, -6.4], target: [0, 0.95, 0], fov: 42 }, // asosiy menyu: tepada lenta uchun joy
   select: { pos: [4.3, 1.75, -6.7], target: [0, 0.8, 0], fov: 42 }, // "Mashina tanlash": mashina oldi o'ngga qaragan
   paint: { pos: [-5.2, 2.4, -3.4], target: [0, 0.6, 0] },
   rims: { pos: [-2.7, 0.6, -2.35], target: [-0.84, 0.36, -1.15] },
@@ -661,6 +814,8 @@ export const SHOP = { name: 'UZ Tuning House', phone: '', telegram: '' }
 const paintName = (hex) => PAINTS.find((p) => p.hex === hex)?.name ?? 'maxsus rang'
 
 // items: [nomi, narxi, rang kodi?]
+export const GEARS_PRICE = 15_000_000 // uzatma nisbatlarini o'zgartirish (taxminiy)
+
 export function computePrice(b, car) {
   const items = []
   if (b.paint !== 'stock' || b.finish !== 'gloss') {
@@ -697,7 +852,7 @@ export function computePrice(b, car) {
   if (b.neon) items.push(['Neon podsvetka', 1_600_000, b.neonColor])
   for (const z of salonChanges(b, car)) {
     const list = SALON_ZONES[z].accent ? ACCENTS : SALON_COLORS
-    items.push([`Salon — ${SALON_ZONES[z].label}: ${list.find((c) => c.hex === b.salon[z])?.name ?? 'maxsus rang'}`, SALON_ZONES[z].price, b.salon[z]])
+    items.push([`Salon — ${zoneLabel(car, z)}: ${list.find((c) => c.hex === b.salon[z])?.name ?? 'maxsus rang'}`, SALON_ZONES[z].price, b.salon[z]])
   }
   for (const z of matChanges(b, car)) {
     const id = matOf(b.salonMat, z)
@@ -707,6 +862,9 @@ export function computePrice(b, car) {
   const audio = AUDIO[audioOf(b, car)]
   if (audio.price) items.push([`Yukxona audiosi: ${audio.label}`, audio.price, b.audioColor])
   if (b.ambient) items.push(["Ambient yorug'lik", 2_500_000, b.ambientColor])
+  for (const p of partsOf(car.id, b.power)) items.push([`${p.name}: ${p.label}`, p.price])
+  // gibridda pog'onali quti yo'q: u yerda uzatmalar faqat o'yin uchun
+  if (kindOf(car.id) !== 'hybrid' && hasOwnGears(car.id, b)) items.push(['Uzatma nisbatlari: maxsus shesternalar', GEARS_PRICE])
   return { items, total: items.reduce((a, [, p]) => a + p, 0) }
 }
 

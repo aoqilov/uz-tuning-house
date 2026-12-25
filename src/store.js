@@ -2,9 +2,13 @@ import { createContext, useContext } from 'react'
 import { create } from 'zustand'
 import { CARS, CAR_FILTERS, DEFAULT_BUILD, FRONT_KITS, KIT_TRIMS, MOODS, RIM_MODELS, RIM_SIZES } from './data'
 import { parsePath } from './menu'
+import { STOCK_POWER } from './race/power'
+import { GARAGE, QUALITY, SETTINGS, gpuAdvice, recall, remember } from './system'
 
 export const activeCar = (s) => CARS.find((c) => c.id === s.carId)
 export const useActiveCar = () => useStore(activeCar)
+// Faralar: start ekrani va menyuda doim yoniq, garajda — foydalanuvchi yoqsa
+export const lightsOn = (s) => s.lights || s.screen === 'title' || s.screen === 'menu'
 
 // Sahnadagi mashina qaysi holatdan o'qiydi: odatda asosiy do'kon, poygada raqib mashinasi uchun — o'ziniki (race/race.js)
 export const CarStore = createContext(null)
@@ -18,9 +22,8 @@ export function encodeBuild(build) {
   return encodeURIComponent(btoa(JSON.stringify(build)))
 }
 
-function loadBuildFromHash() {
+function readBuild(raw) {
   try {
-    const raw = window.location.hash.slice(1)
     if (!raw) return { ...DEFAULT_BUILD }
     const parsed = JSON.parse(atob(decodeURIComponent(raw)))
     const build = { ...DEFAULT_BUILD }
@@ -40,7 +43,8 @@ function loadBuildFromHash() {
     if (!parsed.panels && build.rimSize === 19) build.rimSize = 0 // eski havolalarda zavod o'lchami son bilan yozilgan
     if (!parsed.panels && build.tireD === 72) build.tireD = 0
     if (!RIM_SIZES.includes(build.rimSize)) build.rimSize = DEFAULT_BUILD.rimSize
-    if (!(build.tireD >= 60 && build.tireD <= 80)) build.tireD = DEFAULT_BUILD.tireD
+    if (!(build.tireD >= 56 && build.tireD <= 80)) build.tireD = DEFAULT_BUILD.tireD
+    for (const id of Object.keys(STOCK_POWER)) if (!['s1', 's2'].includes(build.power[id])) build.power[id] = 'stock'
     return build
   } catch {
     return { ...DEFAULT_BUILD }
@@ -52,13 +56,17 @@ let toastTimer
 // ?mashina=ferrari&bolim=interior/seats — sahifa shu mashina va bo'limda ochiladi (yo'l — menu.js)
 const params = new URLSearchParams(window.location.search)
 const start = parsePath(params.get('bolim'))
-// aniq bo'lim yoki kamera so'ralmagan bo'lsa — avval "Mashina tanlash" ekrani
-const startSelect = !start && !params.get('kamera')
-const startCar = Math.max(0, CARS.findIndex((c) => c.url && c.id === params.get('mashina')))
+// aniq bo'lim yoki kamera so'ralmagan bo'lsa — o'yindagidek start ekrani
+const startTitle = !start && !params.get('kamera')
+// havolada boshqa mashina ko'rsatilmagan bo'lsa — oxirgi marta qoldirilgan o'z mashinasi
+const mine = startTitle && !params.has('mashina') ? recall(GARAGE) : {}
+const startCar = Math.max(0, CARS.findIndex((c) => c.url && c.id === (params.get('mashina') ?? mine.car)))
+const settings = recall(SETTINGS)
+const startMood = [params.get('muhit'), settings.mood].find((m) => m && Object.hasOwn(MOODS, m)) ?? 'kocha'
 
 export const useStore = create((set, get) => ({
   // build — ekranda ko'rinayotgani. saved — o'rnatilgani: variant faqat kiydirib ko'rilayotganda to'ladi, aks holda null.
-  build: loadBuildFromHash(),
+  build: readBuild(window.location.hash.slice(1) || mine.build),
   saved: null,
   preview: (patch) =>
     set((s) => {
@@ -84,6 +92,7 @@ export const useStore = create((set, get) => ({
   // carIndex — tanlash panelida ko'rsatilgani; carId — sahnada turgan (3D modeli bor) mashina
   carIndex: startCar,
   carId: CARS[startCar].id,
+  warming: true, // mashina yuklangan, lekin hali ko'rsatilmagan (Scene.jsx → Warmup)
   selectCar: (carIndex) =>
     set((s) =>
       CARS[carIndex].url
@@ -91,9 +100,17 @@ export const useStore = create((set, get) => ({
         : { carIndex },
     ),
 
-  // Ekran: 'select' — mashina tanlash, 'tune' — sozlash
-  // 'race' — drag poyga (src/race)
-  screen: params.has('poyga') ? 'race' : startSelect ? 'select' : 'tune',
+  // Ekran: 'title' — start, 'menu' — asosiy menyu, 'select' — mashina tanlash, 'tune' — sozlash, 'race' — drag poyga (src/race)
+  screen: params.has('poyga') ? 'race' : startTitle ? 'title' : 'tune',
+  from: 'menu', // mashina tanlash va poyga tugagach qaytiladigan ekran: 'menu' yoki 'tune'
+  leaveTo: (screen) => {
+    set({ screen })
+    if (screen === 'tune') get().goHome()
+    else set((s) => ({ doors: {}, shop: [], item: null, autoRotate: false, view: screen, viewNonce: s.viewNonce + 1 }))
+  },
+  openMenu: () => get().guard(() => get().leaveTo('menu')),
+  openTune: () => get().leaveTo('tune'),
+  exitGame: () => get().leaveTo('title'),
   filter: 0, // CAR_FILTERS indeksi
   setFilter: (filter) => {
     set({ filter })
@@ -101,30 +118,29 @@ export const useStore = create((set, get) => ({
     // joriy mashina yangi turkumda bo'lmasa — turkumdagi birinchisi
     if (!CAR_FILTERS[filter].test(CARS[carIndex])) selectCar(CARS.findIndex(CAR_FILTERS[filter].test))
   },
-  returnCar: null, // "Orqaga" bosilganda qaytadigan mashina (birinchi kirishda yo'q)
+  returnCar: startCar, // "Orqaga" bosilganda qaytadigan mashina
   openSelect: () =>
     set((s) => ({
-      doors: {}, screen: 'select', returnCar: s.carIndex, filter: 0, shop: [], item: null, autoRotate: false,
+      doors: {}, screen: 'select', from: s.screen, returnCar: s.carIndex, filter: 0, shop: [], item: null, autoRotate: false,
       view: 'select', viewNonce: s.viewNonce + 1,
     })),
   confirmCar: () => {
     const s = get()
     if (!CARS[s.carIndex].url) return
-    set({ screen: 'tune' })
-    s.goHome()
+    s.leaveTo(s.from)
   },
   cancelSelect: () => {
     const s = get()
-    if (s.returnCar === null) return
     s.selectCar(s.returnCar)
-    set({ screen: 'tune' })
-    s.goHome()
+    s.leaveTo(s.from)
   },
 
-  openRace: () => get().guard(() => set({ screen: 'race', doors: {}, shop: [], item: null, autoRotate: false, view: 'home' })),
-  closeRace: () => {
-    set({ screen: 'tune' })
-    get().goHome()
+  openRace: () => get().guard(() => set((s) => ({ screen: 'race', from: s.screen === 'select' ? s.from : s.screen, doors: {}, shop: [], item: null, autoRotate: false, view: 'home' }))),
+  closeRace: () => get().leaveTo(get().from),
+  openPower: () => {
+    get().leaveTo('tune')
+    get().setMenu(['power'], null)
+    get().setView('lamps')
   },
 
   // Tuning menyusi: shop — ochilgan do'konlar yo'li ([] — bosh menyu), item — lentada turgan band (null — birinchisi)
@@ -133,18 +149,31 @@ export const useStore = create((set, get) => ({
   setMenu: (shop, item) => set({ shop, item, autoRotate: false }),
 
   // ?kamera=salon_doors — aniq kamera burchagi (sinash va ulashish uchun)
-  view: params.get('kamera') ?? (startSelect ? 'select' : 'home'),
+  view: params.get('kamera') ?? (startTitle ? 'title' : 'home'),
   viewNonce: 0,
   setView: (view) => set((s) => ({ view, viewNonce: s.viewNonce + 1 })),
   goHome: () => set((s) => ({ shop: [], item: null, view: 'home', viewNonce: s.viewNonce + 1 })),
 
-  mood: Object.hasOwn(MOODS, params.get('muhit') ?? '') ? params.get('muhit') : 'kocha',
-  setMood: (mood) => set({ mood }),
+  mood: startMood,
+  setMood: (mood) => {
+    set({ mood })
+    remember(SETTINGS, { mood })
+  },
+
+  quality: Object.hasOwn(QUALITY, settings.quality ?? '') ? settings.quality : 'yuqori',
+  setQuality: (quality) => {
+    set({ quality })
+    remember(SETTINGS, { quality })
+  },
+  // brauzer ishlatayotgan videokarta (Scene.jsx aytadi). Kuchsiz bo'lsa va sifat hali tanlanmagan bo'lsa — "Past"dan boshlanadi
+  gpu: null,
+  setGpu: (gpu) => set({ gpu, ...(gpuAdvice(gpu) && !settings.quality && { quality: 'past' }) }),
 
   autoRotate: false,
   toggleAutoRotate: () => set((s) => ({ autoRotate: !s.autoRotate })),
 
   lights: false,
+  daylight: false, // kunduzgi poyga trassasi: vinyetka va neon nuri kuchsizroq (RaceScene qo'yadi)
   toggleLights: () => set((s) => ({ lights: !s.lights })),
 
   // Ochiq eshiklar (fl, fr, rl, rr, tail — orqa eshik) — faqat ko'rinish, havolaga yozilmaydi

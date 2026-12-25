@@ -1,9 +1,11 @@
 import {
   ACCENTS, AMBIENT_COLORS, AUDIO, FINISHES, FRONT_KITS, KIT_TRIMS, LAMPS, NEON_COLORS, PAINTS, PANELS, RIMS, RIM_COLORS, RIM_MODELS, RIM_SIZES,
-  SALON_COLORS, SALON_MATS, SALON_PRESETS, SALON_ZONES, VINYLS, audioOf, formatSum, frontKit, matOf, matPrice, panelLabel, panelsOf, presetPrice, vinylOf, stockMat, tireLabel, wheelsOf,
+  SALON_COLORS, SALON_MATS, SALON_PRESETS, SALON_ZONES, VINYLS, audioOf, formatSum, frontKit, matOf, matPrice, panelLabel, panelsOf, presetPrice, vinylOf, stockMat, tireLabel, wheelsOf, zoneLabel,
 } from './data'
 import { hasTrim, partOf, partsFor } from './parts'
 import { SLOTS } from './parts/slots'
+import { POWER, powerIds, powerLabel } from './race/power'
+import { kindOf, specOf, statsOf } from './race/specs'
 import {
   DEFAULT_STEER, STEER_MARKERS, STEER_PADDLES, STEER_PRESETS, STEER_PRICE, STEER_RINGS, STEER_SHAPES, STEER_STITCHES, STEER_TOP_MATS, STEER_TRIMS,
 } from './steering'
@@ -19,7 +21,7 @@ import {
 //  Yangi detal (src/parts/list) o'z bandiga o'zi tushadi — bu faylga tegilmaydi.
 // ─────────────────────────────────────────────────────────────────────────────
 
-const GROUPS = new Set(['body', 'paint', 'special', 'interior', 'steering'])
+const GROUPS = new Set(['body', 'paint', 'special', 'interior', 'steering', 'power'])
 // eski havolalar (?bolim=rims) ham ishlasin
 const OLD = {
   paint: 'paint', rims: 'body/rim', bumper: 'body/front', parts: 'body', tint: 'special/tint', stance: 'body/stance',
@@ -170,7 +172,7 @@ function interiorShop(car, b) {
   const zoneItem = (z) => {
     const info = SALON_ZONES[z]
     return {
-      id: z, label: info.label, icon: z, view: info.view, sound: 'soft',
+      id: z, label: zoneLabel(car, z), icon: z, view: info.view, sound: 'soft',
       ...(car.salonMats && stockMat(z) && {
         options: Object.entries(SALON_MATS).map(([id, m]) => ({
           id, label: m.label, desc: m.desc, price: matPrice(z, id), surface: [id, hexOf(z), hexOf('piping')],
@@ -245,11 +247,31 @@ function steeringShop(car, b, grip, hexOf) {
   ].filter(Boolean)
 }
 
+// Kuchaytirish: ro'yxat mashina turiga qarab chiqadi (elektroda turbina va quti yo'q). Raqamlar — ui/Tune.jsx dagi Stats
+const powerShop = (car, b) => {
+  const kind = kindOf(car.id)
+  // torti kichik mashinada zavod baloni ham sirpanmaydi: pul bekorga ketmasin
+  const time = (tires) => statsOf(car.id, { ...b, power: { ...b.power, tires } }).t1000
+  const idle = time('stock') - time('s2') < 0.01
+  const list = powerIds(kind).map((id) => {
+    const p = POWER[id]
+    const list = [{ label: p.stock ?? 'Zavod', price: 0 }, ...p.stages(kind)]
+    return {
+      id, label: powerLabel(id, kind), icon: p.icon, view: p.view, sound: 'wrench', value: b.power[id],
+      note: id === 'tires' && idle ? "Hozirgi kuchda deyarli foydasi yo'q: motor zavod balonini ham sirpantirmaydi" : null,
+      options: list.map((o, i) => ({ ...o, id: ['stock', 's1', 's2'][i], patch: { power: { ...b.power, [id]: ['stock', 's1', 's2'][i] } } })),
+    }
+  })
+  if (specOf(car.id).gears.length > 1) list.push({ id: 'gears', label: "Kuchni uzatmalarga bo'lish", icon: 'gears', view: 'lamps', sound: 'wrench', panel: 'gears' })
+  return list
+}
+
 export const buildMenu = (car, b) => [
   { id: 'body', label: 'Kuzov', icon: 'body', view: 'home', items: bodyShop(car, b) },
   { id: 'paint', label: "Bo'yoq", icon: 'paint', view: 'paint', items: paintShop(car, b) },
   { id: 'special', label: 'Maxsus', icon: 'neon', view: 'neon', items: specialShop(car, b) },
   { id: 'interior', label: 'Salon', icon: 'seats', view: 'tint', items: interiorShop(car, b) },
+  { id: 'power', label: 'Kuchaytirish', icon: 'power', view: 'part_hood', items: powerShop(car, b) },
 ]
 
 // Yo'l bo'yicha: { title, items, at } — ochilgan do'kon va lentada turgan band

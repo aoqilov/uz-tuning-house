@@ -1,6 +1,6 @@
 # UZ Tuning House — 3D konfigurator (demo)
 
-React Three Fiber asosidagi mashina tuning demo: bo'yoq (yaltiroq, metallik, mat, perlamutr, xameleon), disklar, old bamper to'plamlari, tonirovka, podveska (pasaytirish, camber, kenglik), neon, salon, rul, so'mdagi smeta, o'yindagidek tuning menyusi (ovoz va musiqa bilan), foto rejim, "Mashina tanlash" ekrani, olti xil muhit (tungi ko'cha, Underground zali, neon garaj, uy garaji, studiya, shom) va havola orqali ulashish.
+React Three Fiber asosidagi mashina tuning demo: bo'yoq (yaltiroq, metallik, mat, perlamutr, xameleon), disklar, old bamper to'plamlari, tonirovka, podveska (pasaytirish, camber, kenglik), neon, salon, rul, so'mdagi smeta, o'yindagidek tuning menyusi (ovoz va musiqa bilan), foto rejim, o'yindagidek start ekrani va asosiy menyu (Drag poyga, Tuning, Do'stlarim, Sozlamalar, Chiqish), "Mashina tanlash" ekrani, olti xil muhit (tungi ko'cha, Underground zali, neon garaj, uy garaji, studiya, shom) va havola orqali ulashish.
 
 ## Ishga tushirish
 
@@ -18,11 +18,18 @@ public/draco/       Draco dekoder (siqilgan GLB uchun, internet kerak emas)
 src/data.js         Mashinalar, ranglar, narxlar, kamera burchaklari
 src/store.js        Holat (zustand) + URL orqali ulashish
 src/scene/Car.jsx   Modelni yuklash, materiallar, podveska, neon, faralar
+src/scene/glass.js  Oyna va chiroq qopqoqlari (three.js "transmission" o'rniga — pastdagi "Tezlik" bo'limi)
+src/scene/optimize.js  Chizishni yengillashtirish: mayda qismlarni yig'ish, salon qatlami
 src/scene/CabinDetail.jsx, cabin.js  BYD salonining tiniq detallari (ekran, deflektor, selektor, eshiklar)
 src/scene/salon.js  Salon zonalarini bo'yash shaderi
 src/scene/Garage.jsx  Muhitlar: yorug'lik (Lightformer), aks ettiruvchi pol, neon fon, shift, logo, pol belgilari
 src/scene/HomeGarage.jsx  "Uy garaji" xonasi — devorlar, rolstavni, ish stoli, javon (hammasi kodda)
 src/scene/UndergroundHall.jsx  "Underground" zali — podium, ustunlar, katakli pol, shinalar (hammasi kodda)
+src/ui/Title.jsx    Start ekrani: tizim talablari (ro'yxati — src/system.js → NEEDS) va START; modellar shu paytda yuklanadi
+src/ui/MainMenu.jsx  Asosiy menyu; bo'limlari — Friends.jsx, Settings.jsx
+src/friends.js      "Do'stlarim" ma'lumoti: hozircha namuna, server qo'shilganda faqat shu fayl almashadi
+src/system.js       Videokartani aniqlash, grafika sifati darajalari (QUALITY), brauzer xotirasi
+src/scene/Mirror.jsx  Aks ettiruvchi pol ("Past" sifatda aks o'chadi)
 src/ui/CarSelect.jsx  "Mashina tanlash" ekrani
 src/scene/Scene.jsx   Canvas, kamera animatsiyasi, Bloom/ToneMapping
 src/ui/Hud.jsx      Interfeys (menyu, panellar, statlar, smeta)
@@ -245,23 +252,84 @@ Sayt shu ekrandan ochiladi (`?bolim=` yoki `?kamera=` berilsa — to'g'ridan-to'
 Yangi mashinaga `src/data.js` → `CARS` da `brand`, `model` va `shape` (`suv | sedan | sport | hatch | van`) yozing;
 turkumlar (`CAR_FILTERS`) markalardan o'zi yig'iladi.
 
-## Drag poyga (1000 m)
+## Drag poyga (402 va 1000 m, 2–4 mashina)
 
 Tuning yoki "Mashina tanlash" ekranidagi **Drag poyga** tugmasi, yoki havola: `?poyga&mashina=ferrari`.
 Boshqaruv: `↑`/`W` — gaz, bo'sh joy/`→` — uzatma, `Shift`/`N` — nitro, `C` — kamera, `Esc` — chiqish.
 
 | Fayl (`src/race/`) | Vazifasi |
 |---|---|
-| `specs.js` | mashinalarning kuchi, vazni, uzatmalari va raqib darajalari. Yozilmagan mashina umumiy qiymat bilan chiqadi |
+| `specs.js` | mashinalarning turi, kuchi, vazni, uzatmalari, haqiqiy sinov raqamlari va raqib darajalari. Yozilmagan mashina umumiy qiymat bilan chiqadi |
+| `power.js` | kuchaytirish qismlari: qaysi turga tushadi, qancha qo'shadi, narxi |
+| `gears.js` | kuchni uzatmalarga bo'lish: qoidalar, chegaralar, avtomatik taqsimot (paneli — `src/ui/GearPanel.jsx`) |
 | `sim.js` | fizika: React va three'siz, qadam doim 1/120 s, tasodif yo'q (bir xil kirish → bir xil natija) |
 | `race.js` | bosqichlar, tugmalar, rekordlar (localStorage), raqibning tasodifiy tuningi |
 | `bake.js` | poyga uchun mashinani material bo'yicha bir nechta mesh'ga yig'adi (kadr tezligi uchun shart) |
+| `tracks.js` | trassalar, masofalar, polosalar, to'siqlarning o'rni va reklama matnlari (`ADS`, `BOARDS`) |
+| `buildings.js` | shu ko'chadagi binolar: devor teksturalari kodda chizilgan (fotosurat va brend belgisi yo'q), taniqlilari — `LANDMARKS` |
+| `Street.jsx`, `karimov.json` | "Islom Karimov ko'chasi" trassasi. Binolar rejasi — `npm run kocha` (OpenStreetMap, © mualliflari, ODbL: manba ko'rsatilishi shart) |
+| `Highway.jsx`, `olympic.js`, `day.js`, `yangi.json` | "Yangi O'zbekiston yo'li" trassasi (kunduzi): yo'l, park, tunnel; Olimpiya shaharchasi va monument; quyosh, osmon, yer balandligi. Joylar rejasi — `npm run magistral` (OpenStreetMap, © mualliflari, ODbL) |
+| `Pass.jsx`, `qamchiq.json`, `moods.js` | "Qamchiq dovoni" trassasi (kechga yaqin): qoya, jarlik, Qizilsoy tunneli. Tog'lar — `npm run qamchiq` (balandliklar NASA SRTM, yo'l va elektr minoralari OpenStreetMap). `moods.js` — kunduzgi kartalarning quyoshi va tumani |
 | `Track.jsx`, `RaceScene.jsx`, `RaceHud.jsx`, `engine.js` | yo'lak, sahna va kamera, interfeys, dvigatel ovozi |
 
-Tuning hozircha tezlikka ta'sir qilmaydi. BYD'da haqiqatda pog'onali quti yo'q, o'yin uchun 6 pog'ona berilgan.
+**Tezlanish haqiqiy mashinaga moslangan.** `specs.js` dagi `real` — sinov yoki pasport raqami; `npm run race:check` hisobni shu bilan
+solishtiradi (farq 3% dan oshmasin) va har bir kuchaytirish mashinani haqiqatan tezlashtirishini tekshiradi.
 
-**Onlayn uchun tayyor joy:** raqib faqat `live.rivalInput(racer, t)` orqali boshqariladi (hozir — kompyuter rejasi). O'rniga
+| Mashina | Turi | 0–100, hisobda / haqiqiy | Manba |
+|---|---|---|---|
+| BYD Song Plus DM-i | gibrid | 9.0 / 8.9 s | Seal U DM-i FWD pasporti (auto-data.net) |
+| Malibu 2 (1.5T) | turbo | 0–60 mil: 8.3 / 8.2 s, 402 m: 16.4 / 16.4 s | Car and Driver, 2016 |
+| Nexia 2 (1.6) | atmosfera | 11.0 / 11.0 s | Nexia N150 1.6 16V pasporti (auto-data.net); uzatma nisbatlari taxminiy |
+| Leapmotor C10 | elektro | 7.4 / 7.5 s | 218 o.k. elektro versiya pasporti (auto-data.net); reduktor nisbati taxminiy |
+| Ferrari 458 | atmosfera | 3.3 / 3.3 s, 1000 m: 19.6 / 19.8 s | Quattroruote |
+| Zeekr 001 AWD | elektro | 3.8 / 3.8 s | pasport |
+
+**Kuchni uzatmalarga bo'lish** (`gears.js`, Tuning → Kuchaytirish → Kuchni uzatmalarga bo'lish). Uzatma yangi kuch bermaydi, borini
+bo'ladi. Uch qoida tekshiriladi: 1-uzatma kuchi balon ushlay oladiganidan 12% dan ko'p oshmasin (va 15% dan ko'p kam bo'lmasin);
+almashtirganda dvigatel kuchining kamida 80% i qolsin; oxirgi uzatma marradagi tezlikka yetsin. "Avtomatik" shu qoidalar ichida
+1000 metr vaqti eng kam bo'ladigan nisbatlarni topadi. Build'da `gears: 'malibu:3.33,2.35,…'`, boshqa mashinada hisobga olinmaydi.
+Chegaralar va narx — taxminiy. BYD gibridida pog'onali quti yo'q: u yerda faqat o'yin uchun, narxsiz. Zeekr va Leapmotor bitta uzatmali, ularda bu bo'lim yo'q.
+
+**Kuchaytirish** (`power.js`, menyuda Tuning → Kuchaytirish): chip, kirish va chiqarish, turbina/nadduv/kuch elektronikasi, uzatmalar qutisi,
+balon, yengillashtirish, nitro; har birida ikki bosqich. Ro'yxat va foyda mashina turiga (`kind`) bog'liq. Smetaga tushadi, narxlar taxminiy.
+Torti kichik elektromobilda (Leapmotor, zavod holatidagi Zeekr) poyga baloni vaqtni deyarli o'zgartirmaydi — do'konda shu izoh chiqadi.
+Poygada raqib ham siznikidek ko'p bosqich bilan chiqadi. BYD'da haqiqatda pog'onali quti yo'q, o'yin uchun 6 pog'ona berilgan.
+
+**Karta tanlash.** Poyga shu ekrandan boshlanadi (`RaceHud.jsx` → `MapSelect`): ← → karta, Enter — tanlash. Yangi karta — `tracks.js` → `TRACKS` ga yozuv,
+`RaceScene.jsx` da komponenti va `public/maps/<id>.webp` (640 × 360, o'yindan olingan kadr). `day: true` — kunduzgi: quyosh, ochiq tuman, mashina
+chiroqlari o'chiq (`lights: true` — baribir yoniq). `osm: true` — reja OpenStreetMap'dan, manbasi ekranda chiqadi. `fly` — karta ekranidagi kamera yo'li.
+Karta shaderlari orqa fonda yig'iladi (`RaceScene.jsx` → `Reveal`, holati — `laid`), trassa narsalari `dispose={null}` bilan saqlanadi: aks holda karta almashganda ekran 2–6 s qotadi.
+**Qabr, maqbara yoki qabriston yonidan o'tadigan yo'l karta qilinmaydi** (foydalanuvchi qoidasi).
+
+**Yangi O'zbekiston yo'li.** Haqiqiy ko'chadan farqi: yo'l to'g'rilangan (tunnel oldida chapga buriladi), 3 o'rniga 4 polosa, monument va tunnel
+orasidagi bo'lak 400 m ga qisqartirilgan (`tools/magistral.mjs` → `CUT`) — ikkalasi ham 1000 m ichiga sig'sin. Tunnelning yopiq qismi ~90 m, 806–896-metrlarda.
+Yo'l doim tekis: tushish `day.js` → `rise` da atrofdagi yerni ko'tarib ko'rsatiladi, fizikaga ta'siri yo'q. Olimpiya halqalari qo'yilmagan: himoyalangan belgi.
+
+**Qamchiq dovoni.** A373 ning Qizilsoy tunneli oldidagi haqiqatan to'g'ri bo'lagi, 2198 m balandlikda. Tog'lar shakli haqiqiy; tunnel asl uzunligida (415 m), 440–856-metrlarda.
+402 m poygada marra tunnel og'zida, tormozlash ichida. Haqiqiydan farqi: tunnel ikki polosali, bu yerda to'rtta; tunneldan keyin yo'l buriladi, o'yinda to'g'ri;
+yo'lning nishabi yo'q; tunnel og'zi va ichining ko'rinishi taxminiy (aniq rasm topilmadi). `tools/qamchiq.mjs` uchta fayl yozadi: `qamchiq.json`, `maps/qamchiq-yer.webp` (tepadan, quyosh va
+soyasi bilan) va `maps/qamchiq-ufq.webp` (uzoqdagi tizmalar). Rang va qor shu vositadagi `albedo` da, quyosh o'zgarsa (`moods.js` → `GOLD`) vositani qayta ishlating.
+
+**Polosa va reklama.** Uchala haqiqiy yo'l kartasi (Islom Karimov ko'chasi, Yangi O'zbekiston yo'li, Qamchiq dovoni) doim 4 polosali. O'yinchi soniga qarab faqat reklama to'siqlari suriladi: 2 mashinada o'rtadagi
+ikki polosa, 3 tada chapga yana bittasi ochiladi, 4 tada hammasi. Siz doim eng o'ngdasiz. Brend topilsa, `tracks.js` → `ADS` ga matni va ranglari yoziladi.
+"Tungi trassa" 2 polosali, u yerda faqat 2 mashina.
+
+**Onlayn uchun tayyor joy:** har bir raqib faqat `live.inputs[i](racer, t)` orqali boshqariladi (hozir — kompyuter rejasi). O'rniga
 tarmoqdan kelgan `{ gas, shift, nos }` berilsa, qolgan kod o'zgarmaydi; natijani server ham `sim.js` bilan qayta hisoblab tekshira oladi.
+
+## Tezlik
+
+Yangi narsa qo'shganda shu qoidalar buzilmasin:
+
+- **`transmission` ishlatilmaydi.** Bunday material sahnada bittasi bo'lsa ham butun sahna har kadrda ikki marta chiziladi
+  (poldagi aksda ham). O'rniga `glass.js`: `createGlass()`; modeldagi tayyorlarini `thinGlass()` o'zi almashtiradi.
+- **Salon ichi — `INNER_LAYER` qatlamida** (`optimize.js`): asosiy kamera ko'radi, poldagi aks chizmaydi. Model qismlari
+  avtomatik belgilanadi (`markInner`), kodda yasalgan qismlarga `ref={toInner}` qo'yiladi.
+- **Mayda qimirlamaydigan qismlar** `<Merged>` ichida turadi (`CabinDetail.jsx`): material soniga teng chizishda chiqadi.
+- **Shaderlar** mashina ko'rinishidan oldin birga yig'iladi (`Scene.jsx` → `Warmup`), yuklash belgisi shungacha turadi.
+- **Grafika sifati** (`system.js` → `QUALITY`): og'ir effekt qo'shilsa, "Past" va "O'rta"da o'chsin. Intel UHD da (1920×950, BYD, menyu)
+  Yuqori 8–10, O'rta 18–21, Past 40 kadr/s; RTX 4060 da hammasi 100 dan yuqori. Kuchsiz videokartada sayt "Past"dan boshlanadi.
+- Ko'p nur otish kerak bo'lsa `THREE.Raycaster` emas, `hinges.js` dagi `caster` (nur faqat o'z katagidagi uchburchaklarni tekshiradi).
 
 ## Muhitlar
 
@@ -308,4 +376,13 @@ Realistik ko'rinish asosan brauzerdagi material va yorug'likdan keladi (bu kodda
 - **Chevrolet Malibu 2** — “2019 Chevrolet Malibu LS Sedan”, muallif **ddiaz-design** (Sketchfab), **CC BY-NC-SA 4.0**
   (BYD bilan bir xil shart: faqat notijorat). Asl fayl: `models/malibu/`, saytdagisi — `npm run optimize:malibu`
   (48 MB → ~4.9 MB, Draco + WebP).
+- **Daewoo Nexia 2** — “Daewoo Nexia 2”, muallif **Q.SARDOR** ([Sketchfab](https://sketchfab.com/3d-models/daewoo-nexia-2-046bb8f994c3472393551ac7f729a477)), **CC BY 4.0**:
+  tijoriy foydalanish mumkin, muallif ko'rsatilishi shart (saytda pastdagi yozuvda bor). O'zgartirilgan: 906 → 248 ming uchburchak,
+  materiallari ajratilgan, g'ildiragi 185/60 R14 ga keltirilgan. Asl fayl: `models/nexia-2/`, saytdagisi — `npm run nexia` (`tools/nexia.mjs`).
+- **Leapmotor C10** — “LEAPMOTORS C10”, muallif **GARAGISTA** ([Sketchfab](https://sketchfab.com/3d-models/leapmotors-c10-6206d1ddcc1b4c1288ba75d521b29b83)), **CC BY 4.0**:
+  tijoriy foydalanish mumkin, muallif ko'rsatilishi shart. O'zgartirilgan: zaryad qopqog'i yopilgan, materiallari va salon qismlari ajratilgan.
+  Asl fayl: `models/leapmotor-c10/`, saytdagisi — `npm run leapmotor` (`tools/leapmotor.mjs`).
+- **Zeekr 001** — “2023 Geely Zeekr 001 with interior” (foydalanuvchi bergan FBX), **muallifi va litsenziyasi aniqlanmagan**:
+  faqat ichki sinov uchun. Saytni mijozlarga ochishdan yoki faylni GitHub'ga qo'yishdan oldin litsenziyani tekshiring.
+  Asl fayl: `models/zeekr-001/`, saytdagisi — `npm run zeekr` (Blender: orqa eshiklar joyiga suriladi, materiallar nomlanadi).
 - **Ferrari 458** — “Ferrari 458 Italia”, vicent091036 (Sketchfab), three.js misollaridan. Faqat namoyish uchun.

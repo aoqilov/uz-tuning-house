@@ -3,7 +3,7 @@ import { useFrame, useThree } from '@react-three/fiber'
 import { ContactShadows, useGLTF, useTexture } from '@react-three/drei'
 import * as THREE from 'three'
 import { CARS, DEFAULT_BUILD, FINISHES, RIMS, frontKit, lampOf, matOf, vinylOf, wheelsOf } from '../data'
-import { useCarStore } from '../store'
+import { lightsOn, useCarStore } from '../store'
 import { INTERIOR_ENV, makeZoneMaterial } from './salon'
 import { LicensePlates } from './Plate'
 import { CabinDetail } from './CabinDetail'
@@ -15,6 +15,8 @@ import { createWheels } from './wheels'
 import { createBodyPaint } from './bodypaint'
 import { boxUV, createCabinMaterials, doorUV, splitMesh } from './cabin'
 import { setSurface } from './surfaces'
+import { createGlass, thinGlass } from './glass'
+import { markInner } from './optimize'
 
 const DRACO = '/draco/'
 const { damp, degToRad } = THREE.MathUtils
@@ -51,6 +53,7 @@ function prepareModel(scene, salon, cfg) {
     old.forEach((o) => o.removeFromParent())
     scene.add(salon)
   }
+  thinGlass(scene)
   scene.traverse((o) => o.isMesh && orig(o))
 
   const root = new THREE.Group()
@@ -90,6 +93,10 @@ function prepareModel(scene, salon, cfg) {
     doors = buildHinges(root, nameOf)
     chassis.push({ o: doors.group, baseY: 0 })
   }
+  // tashqi yuzalar (bo'yoq, oyna, g'ildirak) aksda ko'rinadi — ular salon qutisiga sig'sa ham
+  const outer = new Set([...findMeshes(root, cfg.parts.body), ...findMeshes(root, cfg.parts.glass)])
+  for (const w of wheels) w.o.traverse((o) => outer.add(o))
+  markInner(root, (o) => !outer.has(o) && !orig(o).material.transparent)
   return (scene.userData.prepared = { root, chassis, wheels, salon, salonSrc, doors })
 }
 
@@ -268,7 +275,7 @@ function createParts(prepared, cfg, maxAniso) {
   if (src?.aoMap) body.aoMap = src.aoMap // panel oralig'idagi soyalar saqlanadi
   bodyMeshes.forEach((o) => (o.material = body))
 
-  const glass = new THREE.MeshPhysicalMaterial({ color: '#ffffff', metalness: 0.25, roughness: 0, transmission: 1 })
+  const glass = createGlass()
   findMeshes(root, P.glass).forEach((o) => (o.material = glass))
 
   // Modeldagi keraksiz qismlar (masalan, asl nomer — o'rniga o'zbek nomeri qo'yiladi)
@@ -278,7 +285,7 @@ function createParts(prepared, cfg, maxAniso) {
   const rimParts = swaps(findMeshes(root, P.rims), rim)
 
   const headOn = new THREE.MeshStandardMaterial({ color: '#000000', emissive: '#f4f8ff', emissiveIntensity: 6 })
-  const tailOn = new THREE.MeshStandardMaterial({ color: '#000000', emissive: '#ff1a1a', emissiveIntensity: 5 })
+  const tailOn = new THREE.MeshStandardMaterial({ color: '#000000', emissive: '#ff1a1a', emissiveIntensity: cfg.tailGlow ?? 5 }) // tailGlow: katta qizil shisha oqarib ketmasin
   const lamps = [...swaps(findMeshes(root, P.headlights), headOn), ...swaps(findMeshes(root, P.taillights), tailOn)]
 
   // Alohida materialli salon zonalari: parts.zones { zona: spec } (Malibu) yoki eski usul —
@@ -424,7 +431,8 @@ function makeGlowTexture() {
 }
 
 // lit: false — faqat yerdagi dog', chiroqsiz (poygada: har bir chiroq hamma shaderni og'irlashtiradi)
-function Underglow({ on, color, size, lit }) {
+// dim — kunduzgi trassa: neon nuri deyarli bilinmaydi
+function Underglow({ on, color, size, lit, dim }) {
   const mat = useRef()
   const light = useRef()
   const tex = useMemo(makeGlowTexture, [])
@@ -434,7 +442,7 @@ function Underglow({ on, color, size, lit }) {
     const o = damp(mat.current.opacity, on ? 1 : 0, 5, dt)
     tmp.set(color)
     mat.current.opacity = o
-    mat.current.color.copy(tmp).multiplyScalar(2.4)
+    mat.current.color.copy(tmp).multiplyScalar(dim ? 0.35 : 2.4)
     mat.current.visible = o > 0.003
     if (!light.current) return
     light.current.color.copy(tmp)
@@ -556,7 +564,7 @@ function BumperKit({ cfg, kitId, scene, parts, onShown }) {
 
 const modelUrls = (cfg) => [cfg.url, cfg.salon?.url, cfg.steer?.url].filter(Boolean) // tartib muhim: Car birinchi ikkitasini oladi
 
-// race — poyga uchun yengil holat: kam chiroq, oddiy oyna. Yurishni race/bake.js boshqaradi (raceBody belgili guruhlar)
+// race — poyga uchun yengil holat: kam chiroq. Yurishni race/bake.js boshqaradi (raceBody belgili guruhlar)
 export function Car({ cfg, race }) {
   const useStore = useCarStore()
   const inst = useStore((s) => s.inst ?? '')
@@ -574,7 +582,8 @@ export function Car({ cfg, race }) {
   const neon = useStore((s) => s.build.neon)
   const neonColor = useStore((s) => s.build.neonColor)
   const drop = useStore((s) => s.build.drop)
-  const lights = useStore((s) => s.lights)
+  const lights = useStore(lightsOn)
+  const warming = useStore((s) => s.warming)
   const salonColors = useStore((s) => s.build.salon)
   const salonMats = useStore((s) => s.build.salonMat)
   const ambient = useStore((s) => s.build.ambient)
@@ -620,7 +629,10 @@ export function Car({ cfg, race }) {
   }, [rimModel, shown.rim, parts])
 
   useEffect(() => {
-    for (const l of parts.lamps) l.o.material = lights ? l.on : l.off
+    for (const l of parts.lamps) {
+      l.o.material = lights ? l.on : l.off
+      l.o.userData.lamp = l.on.uuid + l.off.uuid // race/bake.js: chirog'i bir xil bo'laklar alohida yig'iladi
+    }
   }, [lights, parts])
 
   // Alohida materialli salon qismlari (Ferrari) — darhol almashadi
@@ -632,15 +644,6 @@ export function Car({ cfg, race }) {
   useEffect(() => {
     for (const [zone, list] of Object.entries(parts.surfaces)) for (const m of list) setSurface(m, matOf(salonMats, zone))
   }, [salonMats, parts])
-
-  // Poygada oyna oddiy shaffof: haqiqiy "transmission" butun sahnani yana bir marta chizdiradi (ikki mashinada og'ir)
-  useLayoutEffect(() => {
-    if (!race) return
-    const g = parts.glass
-    const was = { transmission: g.transmission, transparent: g.transparent, opacity: g.opacity }
-    Object.assign(g, { transmission: 0, transparent: true, needsUpdate: true })
-    return () => void Object.assign(g, was, { needsUpdate: true })
-  }, [race, parts])
 
   // Rang va podveska — silliq o'tish bilan
   const s = useMemo(
@@ -660,14 +663,10 @@ export function Car({ cfg, race }) {
     parts.rim.color.lerp(s.rim.set(b.rim === 'custom' ? b.rimColor : RIMS[b.rim].color), k)
     // DRL faralar bilan yonadi
     const drl = parts.kit.drl
-    drl.emissiveIntensity = damp(drl.emissiveIntensity, useStore.getState().lights ? 7 : 0, 6, dt)
+    drl.emissiveIntensity = damp(drl.emissiveIntensity, lightsOn(useStore.getState()) ? 7 : 0, 6, dt)
     parts.kit.tail.emissiveIntensity = drl.emissiveIntensity * 0.7
     const v = Math.max(0.004, Math.pow(1 - b.tint, 2.2))
     parts.glass.color.lerp(s.glass.setRGB(v, v, v), k)
-    if (race) {
-      parts.glass.color.set('#05070a')
-      parts.glass.opacity = 0.42 + 0.53 * b.tint
-    }
 
     // Salon zonalari (atlas shader): rang va "bo'yalganlik" darajasi silliq o'zgaradi
     for (const zone in parts.layers) {
@@ -719,13 +718,13 @@ export function Car({ cfg, race }) {
   return (
     <group>
       <primitive object={parts.root} userData-raceBody={race} onClick={parts.doors ? onClick : undefined} />
-      {race ? null : cfg.ao ? (
+      {race || warming ? null : cfg.ao ? (
         <AoPlane url={cfg.ao} size={cfg.aoSize} />
       ) : (
-        // AO teksturasi yo'q modellar uchun — bir marta hisoblanadigan kontakt soya
+        // AO teksturasi yo'q modellar uchun — bir marta hisoblanadigan kontakt soya (mashina ko'ringandan keyin: yashirin mashina soya bermaydi)
         <ContactShadows key={`${drop}|${tireD}|${kitShown}|${Object.values(shown).join()}`} position={[0, 0.008, 0]} scale={[2.6, 5.6]} far={1.2} blur={2.2} opacity={0.85} resolution={512} frames={1} />
       )}
-      <Underglow on={neon} color={neonColor} size={cfg.neonSize} lit={!race} />
+      <Underglow on={neon} color={neonColor} size={cfg.neonSize} lit={!race} dim={useStore((s) => s.daylight)} />
       <HeadBeams on={lights} pos={cfg.headlightPos} color={lamp} single={race} />
       {!race && <CabinLight on={ambient} color={ambientColor} pos={cfg.ambientPos} />}
       <group ref={plates} userData-raceBody={race}>
