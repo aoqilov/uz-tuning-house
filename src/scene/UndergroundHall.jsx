@@ -158,8 +158,8 @@ const posterTexture = () =>
     g.font = 'italic 800 66px "Segoe UI", Arial, sans-serif'
     g.textBaseline = 'middle'
     g.fillText('SHINA', 228, h / 2 - 32)
-    g.font = 'italic 700 40px "Segoe UI", Arial, sans-serif'
-    g.fillText('UZ TUNING', 230, h / 2 + 36)
+    g.font = 'italic 700 36px "Segoe UI", Arial, sans-serif'
+    g.fillText('DRAGSPEED42', 230, h / 2 + 36, 254)
   })
 
 // Chiroq nuri: yuqorida yorqin, pastga so'nadi

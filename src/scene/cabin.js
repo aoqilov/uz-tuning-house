@@ -56,7 +56,7 @@ const screenTexture = () =>
     sky(g, w, h)
     const now = new Date()
     const time = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`
-    text(g, 'UZ TUNING', 40, 34, 26, '#29414d', 600, 'left')
+    text(g, 'DRAGSPEED42', 40, 34, 26, '#29414d', 600, 'left')
     text(g, '24°C    5G', w - 40, 34, 26, '#29414d', 500, 'right')
     text(g, time, w / 2, 128, 84, '#1d313b', 300)
     const dials = [['Navigatsiya', "Yo'l ochiq", '#2d8fbe'], ['Musiqa', 'Ijro etilmoqda', '#3fae49'], ['Radio', '101.0 FM', '#1f3f8f']]

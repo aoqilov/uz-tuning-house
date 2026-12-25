@@ -163,23 +163,24 @@ function signTexture(m) {
   // qora fon — material "qo'shuvchi" (additive): qora joy hech narsa qo'shmaydi
   g.fillStyle = '#000'
   g.fillRect(0, 0, W, H)
-  g.font = '800 200px "Segoe UI", "Helvetica Neue", Roboto, Arial, sans-serif'
+  g.font = '800 236px "Segoe UI", "Helvetica Neue", Roboto, Arial, sans-serif'
   g.textBaseline = 'middle'
   g.lineJoin = 'round'
-  const parts = [['UZ', m.key], [' TUNING HOUSE', m.accent]]
+  const parts = [['DRAG', m.key], ['SPEED42', m.accent]]
   const widths = parts.map(([t]) => g.measureText(t).width)
-  const total = widths[0] + widths[1]
+  const gap = 22 // naychalar bir-biriga tegmasin
+  const total = widths[0] + gap + widths[1]
   const x0 = (W - total) / 2
   let x = x0
   parts.forEach(([t, col], i) => {
     const px = x
     tube(g, () => g.strokeText(t, px, H * 0.42), col)
-    x += widths[i]
+    x += widths[i] + gap
   })
   const uy = H * 0.8
   tube(g, () => {
     g.beginPath()
-    g.moveTo(x0 + widths[0] + 40, uy)
+    g.moveTo(x0 + widths[0] + gap + 8, uy)
     g.lineTo(x0 + total, uy)
     g.stroke()
   }, m.accent)

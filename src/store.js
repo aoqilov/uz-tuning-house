@@ -1,12 +1,15 @@
 import { createContext, useContext } from 'react'
 import { create } from 'zustand'
-import { CARS, CAR_FILTERS, DEFAULT_BUILD, FRONT_KITS, KIT_TRIMS, MOODS, RIM_MODELS, RIM_SIZES } from './data'
+import { AUDIO, CARS, DEFAULT_BUILD, FINISHES, FRONT_KITS, KIT_TRIMS, LAMPS, MOODS, PLATE_TYPES, RIMS, RIM_MODELS, RIM_SIZES, VINYLS } from './data'
 import { parsePath } from './menu'
+import { CAR_FILTERS } from './race/klass'
 import { STOCK_POWER } from './race/power'
-import { GARAGE, QUALITY, SETTINGS, gpuAdvice, recall, remember } from './system'
+import { GARAGE, QUALITY, SETTINGS, buildsOf, gpuAdvice, recall, remember } from './system'
 
 export const activeCar = (s) => CARS.find((c) => c.id === s.carId)
 export const useActiveCar = () => useStore(activeCar)
+/** Istalgan mashinaning o'rnatilgan tuningi (kiydirib ko'rilayotgani emas) */
+export const buildOf = (s, id) => (id === s.carId ? (s.saved ?? s.build) : (s.garage[id] ?? DEFAULT_BUILD))
 // Faralar: start ekrani va menyuda doim yoniq, garajda — foydalanuvchi yoqsa
 export const lightsOn = (s) => s.lights || s.screen === 'title' || s.screen === 'menu'
 
@@ -22,10 +25,13 @@ export function encodeBuild(build) {
   return encodeURIComponent(btoa(JSON.stringify(build)))
 }
 
-function readBuild(raw) {
+// Ro'yxatdan tanlanadigan va oralig'i bor qiymatlar
+const LISTS = { finish: FINISHES, vinyl: VINYLS, lamp: LAMPS, rim: RIMS, rimModel: RIM_MODELS, bumper: FRONT_KITS, kitTrim: KIT_TRIMS, audio: AUDIO, plateType: PLATE_TYPES }
+const TOPS = { tint: 1, drop: 5, camber: 8, offset: 4 }
+
+// Begona build (havola, brauzer xotirasi, onlayn raqib): eski yoki buzilgan bo'lsa ham ilovani ishdan chiqarmasin
+export function safeBuild(parsed) {
   try {
-    if (!raw) return { ...DEFAULT_BUILD }
-    const parsed = JSON.parse(atob(decodeURIComponent(raw)))
     const build = { ...DEFAULT_BUILD }
     for (const [k, def] of Object.entries(DEFAULT_BUILD)) {
       const v = parsed[k]
@@ -36,16 +42,22 @@ function readBuild(raw) {
         for (const kk of Object.keys(def)) if (typeof v[kk] === 'string') build[k][kk] = v[kk]
       } else build[k] = v
     }
-    // ro'yxatdagi qiymatlar (eski yoki buzilgan havola ilovani ishdan chiqarmasin)
-    if (!Object.hasOwn(FRONT_KITS, build.bumper)) build.bumper = DEFAULT_BUILD.bumper
-    if (!Object.hasOwn(KIT_TRIMS, build.kitTrim)) build.kitTrim = DEFAULT_BUILD.kitTrim
-    if (!Object.hasOwn(RIM_MODELS, build.rimModel)) build.rimModel = DEFAULT_BUILD.rimModel
+    for (const [k, list] of Object.entries(LISTS)) if (!Object.hasOwn(list, build[k])) build[k] = DEFAULT_BUILD[k]
+    for (const [k, top] of Object.entries(TOPS)) build[k] = Math.min(top, Math.max(0, build[k]))
     if (!parsed.panels && build.rimSize === 19) build.rimSize = 0 // eski havolalarda zavod o'lchami son bilan yozilgan
     if (!parsed.panels && build.tireD === 72) build.tireD = 0
     if (!RIM_SIZES.includes(build.rimSize)) build.rimSize = DEFAULT_BUILD.rimSize
-    if (!(build.tireD >= 56 && build.tireD <= 80)) build.tireD = DEFAULT_BUILD.tireD
+    if (!(build.tireD >= 50 && build.tireD <= 80)) build.tireD = DEFAULT_BUILD.tireD
     for (const id of Object.keys(STOCK_POWER)) if (!['s1', 's2'].includes(build.power[id])) build.power[id] = 'stock'
     return build
+  } catch {
+    return { ...DEFAULT_BUILD }
+  }
+}
+
+function readBuild(raw) {
+  try {
+    return raw ? safeBuild(JSON.parse(atob(decodeURIComponent(raw)))) : { ...DEFAULT_BUILD }
   } catch {
     return { ...DEFAULT_BUILD }
   }
@@ -59,15 +71,18 @@ const start = parsePath(params.get('bolim'))
 // aniq bo'lim yoki kamera so'ralmagan bo'lsa — o'yindagidek start ekrani
 const startTitle = !start && !params.get('kamera')
 // havolada boshqa mashina ko'rsatilmagan bo'lsa — oxirgi marta qoldirilgan o'z mashinasi
-const mine = startTitle && !params.has('mashina') ? recall(GARAGE) : {}
+const kept = recall(GARAGE)
+const mine = startTitle && !params.has('mashina') ? kept : {}
+const garage = Object.fromEntries(Object.entries(buildsOf(kept)).filter(([id]) => CARS.some((c) => c.id === id)).map(([id, raw]) => [id, readBuild(raw)]))
 const startCar = Math.max(0, CARS.findIndex((c) => c.url && c.id === (params.get('mashina') ?? mine.car)))
 const settings = recall(SETTINGS)
 const startMood = [params.get('muhit'), settings.mood].find((m) => m && Object.hasOwn(MOODS, m)) ?? 'kocha'
 
 export const useStore = create((set, get) => ({
   // build — ekranda ko'rinayotgani. saved — o'rnatilgani: variant faqat kiydirib ko'rilayotganda to'ladi, aks holda null.
-  build: readBuild(window.location.hash.slice(1) || mine.build),
+  build: window.location.hash.length > 1 ? readBuild(window.location.hash.slice(1)) : (garage[CARS[startCar].id] ?? { ...DEFAULT_BUILD }),
   saved: null,
+  garage, // har mashinaning o'z tuningi: { id: build }. Sahnadagi mashinaniki — build, bu yerga almashtirilganda yoziladi (buildOf)
   preview: (patch) =>
     set((s) => {
       const build = { ...s.build, ...patch }
@@ -94,11 +109,14 @@ export const useStore = create((set, get) => ({
   carId: CARS[startCar].id,
   warming: true, // mashina yuklangan, lekin hali ko'rsatilmagan (Scene.jsx → Warmup)
   selectCar: (carIndex) =>
-    set((s) =>
-      CARS[carIndex].url
-        ? { carIndex, carId: CARS[carIndex].id, viewNonce: s.viewNonce + 1 }
-        : { carIndex },
-    ),
+    set((s) => {
+      const { id, url } = CARS[carIndex]
+      if (!url) return { carIndex }
+      if (id === s.carId) return { carIndex, viewNonce: s.viewNonce + 1 }
+      // har mashinaning tuningi o'zida qoladi
+      const garage = { ...s.garage, [s.carId]: s.saved ?? s.build }
+      return { carIndex, carId: id, garage, build: garage[id] ?? { ...DEFAULT_BUILD }, saved: null, viewNonce: s.viewNonce + 1 }
+    }),
 
   // Ekran: 'title' — start, 'menu' — asosiy menyu, 'select' — mashina tanlash, 'tune' — sozlash, 'race' — drag poyga (src/race)
   screen: params.has('poyga') ? 'race' : startTitle ? 'title' : 'tune',
@@ -110,13 +128,26 @@ export const useStore = create((set, get) => ({
   },
   openMenu: () => get().guard(() => get().leaveTo('menu')),
   openTune: () => get().leaveTo('tune'),
+  panel: null, // asosiy menyu ochilishi bilan kiriladigan bo'lim (MainMenu.jsx o'qib, tozalaydi)
+  openFriends: () => {
+    const s = get()
+    set({ photo: false, order: false })
+    if (s.screen === 'select') s.cancelSelect() // varaqlanayotgan mashina o'ziniki bo'lib qolmasin
+    s.guard(() => {
+      set({ panel: 'friends' })
+      if (get().screen !== 'menu') get().leaveTo('menu')
+    })
+  },
   exitGame: () => get().leaveTo('title'),
   filter: 0, // CAR_FILTERS indeksi
   setFilter: (filter) => {
+    const s = get()
+    const fits = (c) => CAR_FILTERS[filter].test(c, buildOf(s, c.id))
+    const first = CARS.findIndex(fits)
+    if (first < 0) return // bo'sh bo'lim (masalan, hali S klass mashinangiz yo'q)
     set({ filter })
-    const { carIndex, selectCar } = get()
-    // joriy mashina yangi turkumda bo'lmasa — turkumdagi birinchisi
-    if (!CAR_FILTERS[filter].test(CARS[carIndex])) selectCar(CARS.findIndex(CAR_FILTERS[filter].test))
+    // joriy mashina yangi bo'limda bo'lmasa — bo'limdagi birinchisi
+    if (!fits(CARS[s.carIndex])) s.selectCar(first)
   },
   returnCar: startCar, // "Orqaga" bosilganda qaytadigan mashina
   openSelect: () =>
@@ -127,15 +158,22 @@ export const useStore = create((set, get) => ({
   confirmCar: () => {
     const s = get()
     if (!CARS[s.carIndex].url) return
-    s.leaveTo(s.from)
+    s.back()
   },
   cancelSelect: () => {
     const s = get()
     s.selectCar(s.returnCar)
-    s.leaveTo(s.from)
+    s.back()
+  },
+  // tanlashdan qaytish: poyga ekranidan (yoki onlayn xonadan) kelingan bo'lsa — o'sha yerga
+  back: () => {
+    const { from, leaveTo, openRace } = get()
+    if (from !== 'race') return leaveTo(from)
+    set({ from: 'menu' })
+    openRace()
   },
 
-  openRace: () => get().guard(() => set((s) => ({ screen: 'race', from: s.screen === 'select' ? s.from : s.screen, doors: {}, shop: [], item: null, autoRotate: false, view: 'home' }))),
+  openRace: () => get().guard(() => set((s) => ({ screen: 'race', from: s.screen !== 'select' ? s.screen : s.from === 'race' ? 'menu' : s.from, doors: {}, shop: [], item: null, autoRotate: false, view: 'home' }))),
   closeRace: () => get().leaveTo(get().from),
   openPower: () => {
     get().leaveTo('tune')
@@ -173,6 +211,7 @@ export const useStore = create((set, get) => ({
   toggleAutoRotate: () => set((s) => ({ autoRotate: !s.autoRotate })),
 
   lights: false,
+  driving: false, // poyga ketyapti: taklif va xabarlar chalg'itmasin (RaceHud qo'yadi)
   daylight: false, // kunduzgi poyga trassasi: vinyetka va neon nuri kuchsizroq (RaceScene qo'yadi)
   wet: false, // yomg'irli poyga trassasi: linzadagi tomchilar va tezlik effekti (RaceScene qo'yadi)
   toggleLights: () => set((s) => ({ lights: !s.lights })),
@@ -193,10 +232,11 @@ export const useStore = create((set, get) => ({
   setPhoto: (photo) => set({ photo }),
 
   toast: null,
-  showToast: (text) => {
+  toastGo: null, // xabar bosilganda bajariladigan ish; bo'lsa, xabar uzoqroq turadi
+  showToast: (text, go = null) => {
     clearTimeout(toastTimer)
-    set({ toast: text })
-    toastTimer = setTimeout(() => set({ toast: null }), 3200)
+    set({ toast: text, toastGo: go })
+    toastTimer = setTimeout(() => set({ toast: null, toastGo: null }), go ? 8000 : 3200)
   },
 }))
 

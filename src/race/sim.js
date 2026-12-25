@@ -9,6 +9,7 @@
 
 export const TRACK = 1000 // odatdagi masofa, m; boshqasi createRacer ga beriladi
 export const DT = 1 / 120
+export const COUNTDOWN = 3.6 // s, yashil chiroqgacha
 const G = 9.81
 export const NOS = { time: 4, power: 0.32 } // nitro: to'la ballon necha soniyaga yetadi va kuchi (dvigatel quvvatiga nisbatan)
 const REV_DOWN = 0.42 // neytralda gaz qo'yib yuborilsa aylanish tushishi, qizil chiziq ulushi/s

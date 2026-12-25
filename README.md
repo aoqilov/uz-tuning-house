@@ -1,14 +1,18 @@
-# UZ Tuning House — 3D konfigurator (demo)
+# DragSpeed42 — 3D tuning va drag poyga (demo)
 
-React Three Fiber asosidagi mashina tuning demo: bo'yoq (yaltiroq, metallik, mat, perlamutr, xameleon), disklar, old bamper to'plamlari, tonirovka, podveska (pasaytirish, camber, kenglik), neon, salon, rul, so'mdagi smeta, o'yindagidek tuning menyusi (ovoz va musiqa bilan), foto rejim, o'yindagidek start ekrani va asosiy menyu (Drag poyga, Tuning, Do'stlarim, Sozlamalar, Chiqish), "Mashina tanlash" ekrani, olti xil muhit (tungi ko'cha, Underground zali, neon garaj, uy garaji, studiya, shom) va havola orqali ulashish.
+React Three Fiber asosidagi mashina tuning demo: bo'yoq (yaltiroq, metallik, mat, perlamutr, xameleon), disklar, old bamper to'plamlari, tonirovka, podveska (pasaytirish, camber, kenglik), neon, salon, rul, so'mdagi smeta, o'yindagidek tuning menyusi (ovoz va musiqa bilan), foto rejim, o'yindagidek start ekrani va asosiy menyu (Mashina tanlash, Drag poyga, Multiplayer, Tuning, Do'stlarim, Sozlamalar, Chiqish), klasslarga (D–S) ajratilgan "Mashina tanlash" ekrani, olti xil muhit (tungi ko'cha, Underground zali, neon garaj, uy garaji, studiya, shom) va havola orqali ulashish.
 
 ## Ishga tushirish
 
 ```bash
 npm install
 npm run dev      # http://localhost:5173
+npm run wifi     # bitta Wi-Fi'da do'st bilan o'ynash: saytni yig'adi va manzilini aytadi (server/README.md)
+npm run server   # akkaunt va Telegram bot serveri, "Multiplayer" uchun (alohida terminalda; server/README.md)
 npm run build    # production build → dist/
 ```
+
+Internetga chiqarish (server, domen, https, zaxira): [deploy/README.md](deploy/README.md).
 
 ## Tuzilma
 
@@ -26,8 +30,12 @@ src/scene/Garage.jsx  Muhitlar: yorug'lik (Lightformer), aks ettiruvchi pol, neo
 src/scene/HomeGarage.jsx  "Uy garaji" xonasi — devorlar, rolstavni, ish stoli, javon (hammasi kodda)
 src/scene/UndergroundHall.jsx  "Underground" zali — podium, ustunlar, katakli pol, shinalar (hammasi kodda)
 src/ui/Title.jsx    Start ekrani: tizim talablari (ro'yxati — src/system.js → NEEDS) va START; modellar shu paytda yuklanadi
-src/ui/MainMenu.jsx  Asosiy menyu; bo'limlari — Friends.jsx, Settings.jsx
-src/friends.js      "Do'stlarim" ma'lumoti: hozircha namuna, server qo'shilganda faqat shu fayl almashadi
+src/ui/MainMenu.jsx  Asosiy menyu; bo'limlari — Online.jsx, Friends.jsx, Settings.jsx
+src/ui/Account.jsx  Ro'yxatdan o'tish va kirish oynasi (Telegramdagi kod bilan); so'rovlari — src/net/account.js
+server/             O'yin serveri: akkaunt, Telegram bot, do'stlar, poyga xonalari, baza (server/README.md)
+src/net/socket.js   Server bilan doimiy aloqa (WebSocket) va server soati: o'yin ochiq bo'lsa — odam onlayn
+src/net/friends.js  Do'stlar ro'yxati
+src/net/room.js     Poyga xonasi va takliflar; sahna bilan bog'lanishi — src/race/online.js, oynalari — src/race/Lobby.jsx, src/ui/Invite.jsx
 src/system.js       Videokartani aniqlash, grafika sifati darajalari (QUALITY), brauzer xotirasi
 src/scene/Mirror.jsx  Aks ettiruvchi pol ("Past" sifatda aks o'chadi)
 src/ui/CarSelect.jsx  "Mashina tanlash" ekrani
@@ -215,6 +223,7 @@ Old splitter, yon ostona, orqa diffuzor. O'zimizning dizayn (g'oya bozordagi Sea
 Shaklni o'zgartirish: skriptdagi `front`, `side`, `rear` funksiyalari. Nomi, narxi, qorayadigan zavod qismlari: `src/parts/list/byd-*.json`.
 
 Malibu uchun xuddi shunday to'plam: `npm run aero:malibu` → `tools/blender/make_malibu_aero.py`. Umumiy funksiyalar — `aero_common.py`.
+Matiz uchun: `npm run aero:matiz` → `tools/blender/make_matiz_aero.py` (kichik mashina uchun yupqaroq; orqa diffuzor zavod qovurg'alarini, Race'da quvurlarni ham yashiradi).
 
 ## Alohida bo'yash, vinil, fara rangi
 
@@ -231,9 +240,15 @@ Malibu uchun xuddi shunday to'plam: `npm run aero:malibu` → `tools/blender/mak
 `npm run usta -- byd-old-street` (dev server ishlab tursin) → `usta/<detal>/`: `chizma.pdf` (A3, 5 varaq), `andoza-a4.pdf` va `andoza-katta.pdf` (1:1), `stl/` (mm).
 O'lchamlar 3D modeldan olinadi, zavod o'lchami emas: usta 5-varaqdagi tekshiruvni haqiqiy mashinada to'ldirib tasdiqlaydi. Hozircha faqat splitterda sinalgan.
 
+## Fara dizaynlari
+
+Detal turi — `lights` (Kuzov → Faralar), rangi esa alohida: Maxsus → Fara rangi. Hozircha Matiz'da: kiprik, tonirovkali, qora linza, angel eyes, LED matritsa.
+`npm run lamps:matiz` → `tools/lamps-matiz.mjs` zavod shishasini o'lchaydi, `tools/blender/make_matiz_lamps.py` yasaydi. Yonadigan joyi `drl` rolida,
+shaffof shishasi `original` (GLB'dagi o'z materiali). Zavod kosasi va shishasi JSON'dagi `hide` bilan yashiriladi.
+
 ## Orqa qanotlar
 
-Har mashinaga uchtadan: lip, ducktail (BYD'da ikki qavatli tom qanoti), GT qanot. `npm run wings` → `tools/wings.mjs` kuzovni o'lchaydi,
+Har mashinaga uchtadan: lip, ducktail (BYD va Matiz'da ikki qavatli tom qanoti), GT qanot. `npm run wings` (faqat bittasi: `npm run wings -- matiz`) → `tools/wings.mjs` kuzovni o'lchaydi,
 `tools/blender/make_wings.py` yasaydi (`public/parts/*-qanot-*.glb`). Yangi mashina: skriptdagi `CARS` ga qator va `src/parts/list/` ga JSON.
 
 ## Tuning menyusi va ovoz
@@ -247,10 +262,24 @@ Har mashinaga uchtadan: lip, ducktail (BYD'da ikki qavatli tom qanoti), GT qanot
 
 ## Mashina tanlash ekrani
 
-Sayt shu ekrandan ochiladi (`?bolim=` yoki `?kamera=` berilsa — to'g'ridan-to'g'ri sozlash). Klaviatura: ← → mashina,
-↑ ↓ turkum, Enter — davom etish, Esc — orqaga. 3D modeli yo'q mashinada podium bo'sh, "Davom etish" o'chiq bo'ladi.
-Yangi mashinaga `src/data.js` → `CARS` da `brand`, `model` va `shape` (`suv | sedan | sport | hatch | van`) yozing;
-turkumlar (`CAR_FILTERS`) markalardan o'zi yig'iladi.
+Asosiy menyudagi birinchi band (yana: tuning va poyga ekranlaridan). Tanlangan mashina tuning, drag poyga va multiplayer'da ishlatiladi
+va brauzerda eslab qolinadi. **Har mashinaning tuningi o'ziniki**: `store.js` → `garage`, saqlanishi — `system.js` → `GARAGE`
+(eski bitta umumiy tuning oxirgi tanlangan mashinaga o'tadi). Klaviatura: ← → mashina, ↑ ↓ bo'lim, Enter — tanlash, Esc — orqaga.
+3D modeli yo'q mashinada podium bo'sh, "Tanlash" o'chiq bo'ladi.
+Yangi mashinaga `src/data.js` → `CARS` da `brand`, `model` va `shape` (`suv | sedan | sport | hatch | van`) yozing.
+
+**Klasslar** (`src/race/klass.js`) 1000 m vaqtidan o'zi hisoblanadi (quruq yo'l, nitrosiz, xatosiz haydalganda):
+
+| Klass | 1000 m | Zavod holatida |
+|---|---|---|
+| D | 31 s dan sekin | Matiz Best, Nexia 2, Spark |
+| C | 26–31 s | Song Plus, Malibu 2, K5, Leapmotor C10 |
+| B | 22–26 s | Skyline R34, RX-7, Supra, Zeekr 001 |
+| A | 19–22 s | Ferrari 458 |
+| S | 19 s dan tez | hozircha faqat kuchaytirilgan Ferrari |
+
+Kuchaytirilgan mashina yuqoriroq klassga o'tadi, uzatmalarni yomon sozlab pastga tushib bo'lmaydi. Elektro klass emas: alohida belgi va
+bo'lim. Bo'limlar — `CAR_FILTERS`, belgisi — `src/ui/Klass.jsx`. Zavod klasslari `npm run race:check` da tekshiriladi (yangi mashina `AGREED` ga yoziladi).
 
 ## Drag poyga (402 va 1000 m, 2–4 mashina)
 
@@ -263,7 +292,8 @@ Boshqaruv: `↑`/`W` — gaz, bo'sh joy/`→` — uzatma, `Shift`/`N` — nitro,
 | `power.js` | kuchaytirish qismlari: qaysi turga tushadi, qancha qo'shadi, narxi |
 | `gears.js` | kuchni uzatmalarga bo'lish: qoidalar, chegaralar, avtomatik taqsimot (paneli — `src/ui/GearPanel.jsx`) |
 | `sim.js` | fizika: React va three'siz, qadam doim 1/120 s, tasodif yo'q (bir xil kirish → bir xil natija) |
-| `race.js` | bosqichlar, tugmalar, rekordlar (localStorage), raqibning tasodifiy tuningi |
+| `race.js` | bosqichlar, tugmalar, rekordlar (localStorage), klass bo'yicha raqiblar va ularning tuningi |
+| `klass.js` | klasslar: chegaralari va mashinaning klassini hisoblash |
 | `bake.js` | poyga uchun mashinani material bo'yicha bir nechta mesh'ga yig'adi (kadr tezligi uchun shart) |
 | `tracks.js` | trassalar, masofalar, polosalar, to'siqlarning o'rni va reklama matnlari (`ADS`, `BOARDS`) |
 | `buildings.js` | shu ko'chadagi binolar: devor teksturalari kodda chizilgan (fotosurat va brend belgisi yo'q), taniqlilari — `LANDMARKS` |
@@ -282,6 +312,8 @@ solishtiradi (farq 3% dan oshmasin) va har bir kuchaytirish mashinani haqiqatan 
 | BYD Song Plus DM-i | gibrid | 9.0 / 8.9 s | Seal U DM-i FWD pasporti (auto-data.net) |
 | Malibu 2 (1.5T) | turbo | 0–60 mil: 8.3 / 8.2 s, 402 m: 16.4 / 16.4 s | Car and Driver, 2016 |
 | Nexia 2 (1.6) | atmosfera | 11.0 / 11.0 s | Nexia N150 1.6 16V pasporti (auto-data.net); uzatma nisbatlari taxminiy |
+| Chevrolet Matiz Best (1.0) | atmosfera | 15.2 / 15.2 s | Matiz 1.0 MT Best pasporti ([drom.ru](https://www.drom.ru/catalog/daewoo/matiz/186912/)), «За рулём» sinovida 15.9 s; uzatma nisbatlari taxminiy |
+| Chevrolet Spark (1.2) | atmosfera | 0–60 mil: 11.5 / 11.3 s, 402 m: 18.4 / 18.2 s | [MotorWeek](https://motorweek.org/car_of_the_month/2013_chevrolet_spark) sinovi, 2013, 5MT; quvvati 84 o.k. ([auto.ru](https://auto.ru/catalog/cars/chevrolet/spark/6498230/6504362/specifications/6504362__20390408/)); uzatma nisbatlari taxminiy |
 | Leapmotor C10 | elektro | 7.4 / 7.5 s | 218 o.k. elektro versiya pasporti (auto-data.net); reduktor nisbati taxminiy |
 | Kia K5 (2.5 GDI) | atmosfera | 8.6 / 8.6 s | 194 o.k. GT Line, auto.ru katalogi; uzatma nisbatlari 1.6T versiyasiniki (2.5 niki topilmadi) |
 | Nissan Skyline GT-R (R34) | turbo | 4.8 / 4.9 s, 402 m: 13.3 / 13.1 s | V-Spec sinovi (whichcar.com.au); nam yo'l qoidalariga moslash uchun balon ilashishi 0.95 |
@@ -299,7 +331,7 @@ Chegaralar va narx — taxminiy. BYD gibridida pog'onali quti yo'q: u yerda faqa
 **Kuchaytirish** (`power.js`, menyuda Tuning → Kuchaytirish): chip, kirish va chiqarish, turbina/nadduv/kuch elektronikasi, uzatmalar qutisi,
 balon, yengillashtirish, nitro; har birida ikki bosqich. Ro'yxat va foyda mashina turiga (`kind`) bog'liq. Smetaga tushadi, narxlar taxminiy.
 Torti kichik elektromobilda (Leapmotor, zavod holatidagi Zeekr) poyga baloni vaqtni deyarli o'zgartirmaydi — do'konda shu izoh chiqadi.
-Poygada raqib ham siznikidek ko'p bosqich bilan chiqadi. BYD'da haqiqatda pog'onali quti yo'q, o'yin uchun 6 pog'ona berilgan.
+Poygada raqiblar siz bilan bir klassdan va 1000 m vaqti sizniki bilan yaqin qilib tanlanadi, nitrosi ham siznikidek (boshqa klassni qo'lda tanlasa bo'ladi). BYD'da haqiqatda pog'onali quti yo'q, o'yin uchun 6 pog'ona berilgan.
 
 **Karta tanlash.** Poyga shu ekrandan boshlanadi (`RaceHud.jsx` → `MapSelect`): ← → karta, Enter — tanlash. Yangi karta — `tracks.js` → `TRACKS` ga yozuv,
 `RaceScene.jsx` da komponenti va `public/maps/<id>.webp` (640 × 360, o'yindan olingan kadr). `day: true` — kunduzgi: quyosh, ochiq tuman, mashina
@@ -329,8 +361,10 @@ Fayl nomida `rain.js` va `Rain.jsx` birga turmasin: Windows ularni bitta deb bil
 ikki polosa, 3 tada chapga yana bittasi ochiladi, 4 tada hammasi. Siz doim eng o'ngdasiz. Brend topilsa, `tracks.js` → `ADS` ga matni va ranglari yoziladi.
 "Tungi trassa" 2 polosali, u yerda faqat 2 mashina.
 
-**Onlayn uchun tayyor joy:** har bir raqib faqat `live.inputs[i](racer, t)` orqali boshqariladi (hozir — kompyuter rejasi). O'rniga
-tarmoqdan kelgan `{ gas, shift, nos }` berilsa, qolgan kod o'zgarmaydi; natijani server ham `sim.js` bilan qayta hisoblab tekshira oladi.
+**Onlayn poyga.** Kompyuter raqib o'rnida do'stlar: xona (`Lobby.jsx`) xona egasi tanlagan karta va masofada ochiladi, start hammada bir paytda beriladi. Tarmoqqa faqat tugmalar boradi
+(`netsim.js`): fizika bir xil kirishda bir xil natija bergani uchun har bir brauzer ham, server ham o'sha poygani o'zi hisoblaydi, vaqtlar oxirgi raqamigacha bir xil chiqadi.
+Shuning uchun `sim.js`, `specs.js` yoki `power.js` o'zgarsa, server ham qayta ishga tushirilishi va hamma sahifani yangilashi kerak. Qoidalari — server/README.md.
+Mashinalar qoidasi (`modes.js`): Erkin, Klass, Teng. "Teng" da sahnaga garajdagi mashina emas, `useRace` → `own` chiqadi (faqat rangi va nomeri o'ziniki); garajga tegilmaydi.
 
 ## Tezlik
 
@@ -354,7 +388,7 @@ Yangi narsa qo'shganda shu qoidalar buzilmasin:
 |---|---|
 | Tungi ko'cha (asosiy) | `src/scene/NightStreet.jsx`: qizil g'ishtli ustaxona, neon, garaj, bug', shahar manzarasi, sariq-qora podium. Fon kamera bilan buriladi — mashina podiumda aylangandek ko'rinadi; salon ichida ko'cha qotib turadi |
 | Underground | dumaloq podium, katakli pol, yoritilgan ustunlar, qovurg'ali temir shift, shinalar, plakatlar |
-| Garaj | shiftda olti burchakli chiroq to'ri (kuzovda ham aks etadi), neon "UZ TUNING HOUSE" logo, platforma atrofida qiya chiziqli chegara, kirish yo'lagi va "UZ-01", sekin "nafas oluvchi" neon panellar |
+| Garaj | shiftda olti burchakli chiroq to'ri (kuzovda ham aks etadi), neon "DRAGSPEED42" logo, platforma atrofida qiya chiziqli chegara, kirish yo'lagi va "UZ-01", sekin "nafas oluvchi" neon panellar |
 | Uy garaji | beton pol (moy dog'lari, g'ildirak izlari, kesiklar), bo'yalgan blok devor, rolstavni darvoza, lyuminestsent chiroqlar (bittasi ba'zan lip-lip qiladi), ish stoli + asboblar taxtasi, asboblar shkafi, javon, qishki shinalar, deraza va uyga eshik |
 | Studiya | oq, tekis yorug'lik |
 | Shom | iliq past quyosh, to'q sariq neon logo |
@@ -385,6 +419,8 @@ Realistik ko'rinish asosan brauzerdagi material va yorug'likdan keladi (bu kodda
 
 ## Modellar va litsenziyalar
 
+Qaysi model internetdagi saytga chiqishi `src/licences.js` da belgilanadi: `npm run deploy` ruxsatsizlarini saytga qo'shmaydi.
+
 - **BYD Song Plus DM-i** — “2024 BYD Seal U DM-i”, muallif **ddiaz-design** (Sketchfab), **CC BY-NC-SA 4.0**:
   tijoriy foydalanish taqiqlangan. Pulli saytda ishlatish uchun muallifdan ruxsat/litsenziya olish kerak.
   Ajratilgan bamper va `byd-kits.glb` detallari shu modeldan olingan ish (derivative) — ular ham CC BY-NC-SA 4.0.
@@ -411,6 +447,14 @@ Realistik ko'rinish asosan brauzerdagi material va yorug'likdan keladi (bu kodda
   tijoriy foydalanish mumkin, muallif ko'rsatilishi shart. O'zgartirilgan: materiallari ajratilgan, disk ichi va tormozlari qo'shilgan, oynasi qoraytirilgan.
   Yashirin faralari chiroq yonganda ko'tariladi (`popup` maydoni, `src/scene/popup.js`). Salon yo'q (`noCabin`), tomi alohida bo'yalmaydi.
   Asl fayl: `models/rx7-fd/`, saytdagisi — `npm run rx7` (`tools/rx7.mjs`).
+- **Chevrolet Matiz Best** — “Daewoo Matiz”, muallif **nyranarod** ([Sketchfab](https://sketchfab.com/3d-models/daewoo-matiz-4c13f142bf1141a8917f8bcea53068bc)), **Sketchfab Standard** litsenziyasi:
+  modelni boshqalar yuklab oladigan holda tarqatish taqiqlangan, saytdagi `.glb` esa ochiq yuklanadi. Shuning uchun faqat uy versiyasida (`licences.js` → `yoq`),
+  faylni ochiq GitHub'ga ham qo'ymang. O'zgartirilgan: zaxira tyuning qismlari olib tashlangan, materiallari, tomi va salon qismlari ajratilgan,
+  g'ildiragi 155/65 R13 ga keltirilgan. Daewoo belgilari (kapot, disk, rul) va orqadagi yozuv Chevrolet'nikiga almashtirilgan. Asl fayl: `models/matiz/`, saytdagisi — `npm run matiz` (`tools/matiz.mjs`).
+- **Chevrolet Spark** (M300, 2013) — tayyor 3D fayli yo'q edi: Blender'da noldan yasalgan. Shakli `reference-model-byd/spark/` dagi rasmlardan o'lchangan,
+  bu rasmlar esa pullik modelning (SQUIR, Tomasz Rozkosz) reklama suratlari. Uning fayli ishlatilmagan, lekin internetga chiqarish huquqi aniq emas, shuning uchun hozircha faqat uy versiyasida (`licences.js` → `yoq`).
+  Paneli va o'rindiqlari soddalashtirilgan. Blender fayli (176 ta alohida detal): `models/spark/spark.blend`, o'lchash va yasash skriptlari: `models/spark/manba/`,
+  saytdagisi — `npm run spark` (`tools/blender/make_spark.py`).
 - **Zeekr 001** — “2023 Geely Zeekr 001 with interior” (foydalanuvchi bergan FBX), **muallifi va litsenziyasi aniqlanmagan**:
   faqat ichki sinov uchun. Saytni mijozlarga ochishdan yoki faylni GitHub'ga qo'yishdan oldin litsenziyani tekshiring.
   Asl fayl: `models/zeekr-001/`, saytdagisi — `npm run zeekr` (Blender: orqa eshiklar joyiga suriladi, materiallar nomlanadi).

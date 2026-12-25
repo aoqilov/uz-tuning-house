@@ -1,19 +1,21 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { play } from '../sound'
-import { useActiveCar, useStore } from '../store'
-import { READY_CARS, bindKeys, live, onRace, recordOf, useRace } from './race'
+import { useStore } from '../store'
+import { Klass } from '../ui/Klass'
+import { useRoom } from '../net/room'
+import { Credit, Gearbox, START, kmh, nameOf, resultRows, sec } from './bits'
+import { Lobby, OnlineResult, pressMain } from './Lobby'
+import { openLobby, quitRace } from './online'
+import { CLASSES, classOf } from './klass'
+import { bindKeys, live, onRace, recordOf, useRace, useRaceCar } from './race'
 import { PERFECT } from './sim'
-import { LEVELS, specOf, statsOf } from './specs'
+import { LEVELS, partsOf, specOf, statsOf } from './specs'
 import { LENGTHS, MAX_PLAYERS, TRACKS, trackImage, trackInfo } from './tracks'
 import './race.css'
 
 // ─────────────────────────────────────────────────────────────────────────────
 //  Poyga interfeysi. Tez o'zgaradigan raqamlar React'siz, to'g'ridan-to'g'ri DOM ga yoziladi (useLive).
 // ─────────────────────────────────────────────────────────────────────────────
-
-const sec = (n, d = 3) => (n == null ? '—' : n.toFixed(d))
-const kmh = (v) => Math.round(v * 3.6)
-const nameOf = (id) => READY_CARS.find((c) => c.id === id).name
 
 function useLive(fn) {
   const ref = useRef(fn)
@@ -164,7 +166,7 @@ function Calls() {
         timer = setTimeout(() => setCount(null), 900)
         return
       }
-      if (name === 'finish') return setCall({ id: ++n.current, text: data === 1 ? "G'ALABA!" : live.racers.length > 2 ? `${data}-O'RIN` : 'MARRA', kind: data === 1 ? 'good big' : 'ok big' })
+      if (name === 'finish') return setCall({ id: ++n.current, text: data === 1 ? "G'ALABA!" : data && live.racers.length > 2 ? `${data}-O'RIN` : 'MARRA', kind: data === 1 ? 'good big' : 'ok big' })
       const c = SAY[name]?.[data]
       if (c) setCall({ id: ++n.current, text: c[0], kind: c[1] })
     })
@@ -195,8 +197,6 @@ function Keys({ single, auto }) {
 const useHome = () => useStore((s) => (s.from === 'menu' ? 'Menyuga' : 'Garajga'))
 
 /* ── Karta tanlash ── orqada tanlangan trassa ustidan kamera uchib o'tadi (RaceScene → RaceCamera) ── */
-
-const Credit = ({ srtm }) => <small className="rc-credit">Ko'cha rejasi: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a> mualliflari{srtm && ". Tog'lar: NASA SRTM"}</small>
 
 // Avval karta belgilanadi, sahna bir kadrdan keyin almashadi: yangi trassani yasash ekranni bir zum band qiladi
 function pickTrack(id) {
@@ -240,21 +240,26 @@ function Setup({ car }) {
   const s = useRace()
   const close = useStore((st) => st.closeRace)
   const openPower = useStore((st) => st.openPower)
+  const openSelect = useStore((st) => st.openSelect)
   const home = useHome()
-  const spec = specOf(car.id)
-  const single = spec.gears.length === 1
   const best = recordOf(car.id, s.length, s.track)
   const rival = s.rivals[0]
   const extra = s.rivals.slice(1)
   const pick = (id) => (play('option'), s.setRival(id))
   const build = useStore((st) => st.build)
-  const me = statsOf(car.id, build, !!TRACKS[s.track].wet)
+  const wet = !!TRACKS[s.track].wet
+  const me = statsOf(car.id, build, wet)
+  const mine = classOf(car.id, build)
+  const rank = (id) => CLASSES.findIndex((c) => c.id === id)
+  // tuning yoki mashina almashtirib, shu ekranga qaytiladi
+  const leave = (go) => (play('open'), useRace.setState({ resume: true }), go())
   return (
     <div className="rc-setup">
       <header>
         <h1>Drag poyga</h1>
         <p>{Math.round(s.length)} metr, {s.players} ta mashina. {car.name}{best !== null && <> · Rekordingiz <b>{sec(best)} s</b></>}</p>
-        <p><b>{me.hp} o.k.</b> · 0–100 <b>{sec(me.t100, 1)} s</b> · <button className="rc-link" onClick={() => (play('open'), useRace.setState({ resume: true }), openPower())}>Kuchaytirish</button></p>
+        <p><Klass id={mine} /> <b>{me.hp} o.k.</b> · 0–100 <b>{sec(me.t100, 1)} s</b> · 1000 m <b>{sec(me.t1000, 1)} s</b></p>
+        <p><button className="rc-link" onClick={() => leave(openPower)}>Kuchaytirish</button> · <button className="rc-link" onClick={() => leave(openSelect)}>Mashinani almashtirish</button></p>
       </header>
       <section>
         <h2>Karta</h2>
@@ -284,16 +289,23 @@ function Setup({ car }) {
         </div>
       </section>
       <section>
+        <h2>Raqib klassi</h2>
+        <div className="rc-klass" role="group" aria-label="Raqib klassi">
+          {CLASSES.map((c) => (
+            <button key={c.id} style={{ '--k': c.color }} className={c.id === s.klass ? 'on' : ''} aria-pressed={c.id === s.klass} aria-label={`${c.id} klass${c.id === mine ? ', sizning klassingiz' : ''}`} onClick={() => (play('option'), s.setKlass(c.id))}><b>{c.id}</b>{c.id === mine && <small>sizniki</small>}</button>
+          ))}
+        </div>
+        {s.klass !== mine && <p className="rc-note">{rank(s.klass) > rank(mine) ? 'Bu klassdagi raqiblar mashinangizdan tez.' : 'Bu klassdagi raqiblar mashinangizdan sekin.'}</p>}
         <h2>Raqib</h2>
         <div className="rc-cars">
-          {READY_CARS.map((c) => {
-            // tanlangan raqibda — kuchaytirilgan holati
+          {s.field.map((c) => {
             const on = c.id === rival?.id
-            const p = specOf(c.id, on ? rival.store.getState().build : undefined)
+            const p = statsOf(c.id, { power: c.power, gears: '' }, wet)
+            const up = partsOf(c.id, { ...c.power, nitro: 'stock' }).length > 0
             return (
               <button key={c.id} className={on ? 'on' : ''} aria-pressed={on} onClick={() => pick(c.id)}>
-                <b>{c.name}</b>
-                <small>{p.hp} o.k. · {p.mass - 75} kg</small>
+                <b>{nameOf(c.id)}</b>
+                <small>{p.hp} o.k. · {sec(p.t1000, 1)} s{up && <><br />kuchaytirilgan</>}</small>
               </button>
             )
           })}
@@ -309,18 +321,7 @@ function Setup({ car }) {
           ))}
         </div>
       </section>
-      <section>
-        <h2>Uzatmalar qutisi</h2>
-        {single ? (
-          <p className="rc-note">Elektro mashina: bitta uzatma, almashtirish kerak emas.</p>
-        ) : (
-          <div className="rc-row two">
-            {[[false, "Qo'lda", "To'g'ri almashtirsangiz tezroq"], [true, 'Avtomat', "O'zi almashtiradi"]].map(([v, l, d]) => (
-              <button key={l} className={v === s.auto ? 'on' : ''} aria-pressed={v === s.auto} onClick={() => (play('option'), s.setAuto(v))}><b>{l}</b><small>{d}</small></button>
-            ))}
-          </div>
-        )}
-      </section>
+      <Gearbox car={car} />
       <footer>
         <button onClick={() => (play('back'), useRace.setState({ resume: false }), close())}>{home}</button>
         <button className="main" disabled={!s.ready || !s.laid} onClick={() => s.start()}>{s.ready && s.laid ? 'Boshlash' : 'Yuklanmoqda…'}</button>
@@ -338,13 +339,7 @@ function Result({ car, names }) {
   const single = specOf(car.id).gears.length === 1
   const good = q.you.shifts.filter((x) => x === 'zor').length
   const all = [q.you, ...q.rivals]
-  const { track } = live.you
-  const rows = [
-    [`${Math.round(track)} metr, s`, (r) => sec(r.finish)],
-    ['0–100 km/soat, s', (r) => sec(r.t100, 2)],
-    track > 500 && ['402 metr, s', (r) => sec(r.t402, 2)],
-    ['Marrada, km/soat', (r) => kmh(r.trap)],
-  ].filter(Boolean)
+  const rows = resultRows(live.you.track)
   const win = q.place === 1
   const many = all.length > 2
   const placeOf = (r) => 1 + all.filter((o) => o !== r && o.finish < r.finish).length
@@ -363,7 +358,7 @@ function Result({ car, names }) {
         </tbody>
       </table>
       <ul>
-        <li>{{ zor: "Start a'lo", sust: 'Start sust: strelkani yashil zonaga yetkazing', shataks: "Startda g'ildirak shataksiradi: aylanishni pasaytiring" }[q.you.start]}{q.you.react > 0.05 && `, ${sec(q.you.react, 2)} s kechikish`}</li>
+        <li>{START[q.you.start]}{q.you.react > 0.05 && `, ${sec(q.you.react, 2)} s kechikish`}</li>
         {!single && !live.auto && q.you.shifts.length > 0 && <li>A'lo almashtirish: {good} / {q.you.shifts.length}</li>}
         {!q.record && <li>Rekordingiz: {sec(q.best)} s</li>}
       </ul>
@@ -381,24 +376,42 @@ export function RaceHud() {
   const rivals = useRace((s) => s.rivals)
   const auto = useRace((s) => s.auto)
   const wet = useRace((s) => !!TRACKS[s.track].wet)
-  const car = useActiveCar()
+  const car = useRaceCar()
   const spec = specOf(car.id)
-  const names = [car.name, ...rivals.map((r) => nameOf(r.id))]
+  const names = [car.name, ...rivals.map((r) => r.name ?? nameOf(r.id))]
+  const online = useRace((s) => s.online)
+  const inRoom = useRoom((r) => !!r.room)
 
+  // Xona bor bo'lsa — onlayn poyga (taklif shu ekranda turganda qabul qilinsa ham)
   useEffect(() => {
-    useRace.getState().enter()
+    if (inRoom) openLobby()
+    else useRace.getState().enter()
+  }, [inRoom])
+  useEffect(() => {
     const unbind = bindKeys()
     return () => {
       unbind()
-      useRace.setState({ phase: 'map', rivals: [], ready: false, result: null })
+      useRace.setState({ phase: 'map', online: false, own: null, rivals: [], ready: false, result: null })
       live.racers = []
+      live.net = null
     }
   }, [])
 
   useEffect(() => {
     const onKey = (e) => {
       const s = useRace.getState()
-      if (e.key === 'Escape') {
+      const enter = e.key === 'Enter' && !e.repeat && e.target.tagName !== 'BUTTON'
+      if (s.online) {
+        // xonada: Esc bosilsa xona yopilmaydi, menyudan qaytib kirsa bo'ladi
+        if (e.key === 'Escape') {
+          play('back')
+          if (s.phase === 'setup') useStore.getState().closeRace()
+          else if (s.phase === 'result') s.setup()
+          else quitRace()
+        } else if (enter && s.phase === 'setup') pressMain()
+        else if (enter && s.phase === 'result') s.setup()
+        else return
+      } else if (e.key === 'Escape') {
         play('back')
         if (s.phase === 'map') useStore.getState().closeRace()
         else if (s.phase === 'setup') s.openMap()
@@ -407,8 +420,8 @@ export function RaceHud() {
         const ids = Object.keys(TRACKS)
         const i = ids.indexOf(s.track) + (e.key === 'ArrowLeft' ? -1 : 1)
         if (ids[i]) pickTrack(ids[i])
-      } else if (s.phase === 'map' && e.key === 'Enter' && !e.repeat && e.target.tagName !== 'BUTTON') (play('open'), s.setup())
-      else if (e.key === 'Enter' && !e.repeat && e.target.tagName !== 'BUTTON' && (s.phase === 'setup' || s.phase === 'result')) s.start()
+      } else if (s.phase === 'map' && enter) (play('open'), s.setup())
+      else if (enter && (s.phase === 'setup' || s.phase === 'result')) s.start()
       else return
       e.preventDefault()
     }
@@ -416,8 +429,13 @@ export function RaceHud() {
     return () => window.removeEventListener('keydown', onKey)
   }, [])
 
-  if (!rivals.length) return null
   const driving = phase === 'count' || phase === 'run'
+  useEffect(() => {
+    useStore.setState({ driving })
+    return () => useStore.setState({ driving: false })
+  }, [driving])
+
+  if (!rivals.length && !online) return null
   return (
     // bosilgan tugmada fokus qolmaydi: poygada bo'sh joy va Enter tugmani qayta bosib yubormasin
     <div className={`rc ${phase}`} onClick={(e) => e.detail && e.target.closest('button')?.blur()}>
@@ -436,8 +454,8 @@ export function RaceHud() {
       )}
       <Calls />
       {phase === 'map' && <MapSelect />}
-      {phase === 'setup' && <Setup car={car} />}
-      {phase === 'result' && <Result car={car} names={names} />}
+      {phase === 'setup' && (online ? <Lobby car={car} /> : <Setup car={car} />)}
+      {phase === 'result' && (online ? <OnlineResult car={car} /> : <Result car={car} names={names} />)}
     </div>
   )
 }

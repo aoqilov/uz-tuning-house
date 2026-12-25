@@ -1,0 +1,15 @@
+# https va siqish. Sertifikatni Caddy o'zi oladi va yangilab turadi. DOMAIN o'rniga setup.sh haqiqiy domenni yozadi
+DOMAIN {
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=2592000"
+		X-Frame-Options DENY
+		Referrer-Policy strict-origin-when-cross-origin
+		-Server
+	}
+	reverse_proxy 127.0.0.1:8787 {
+		# yangi nashr qo'yilayotganda server bir-ikki soniya yo'q bo'ladi: so'rov rad etilmay, kutib turadi
+		lb_try_duration 15s
+		lb_try_interval 250ms
+	}
+}

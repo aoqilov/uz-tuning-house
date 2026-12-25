@@ -87,7 +87,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--acc2); outl
 
 .credits {
   position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%);
-  font-size: 11px; color: rgba(255, 255, 255, 0.35); font-weight: 500; white-space: nowrap;
+  font-size: 12px; color: rgba(255, 255, 255, 0.62); font-weight: 500; white-space: nowrap;
 }
 
 /* ───── Foto rejim, toast, yuklash ───── */
@@ -102,9 +102,13 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--acc2); outl
   position: fixed; top: 206px; left: 50%; transform: translateX(-50%);
   max-width: min(560px, 90vw);
   background: rgba(8, 10, 18, 0.92); border-left: 3px solid var(--acc);
-  padding: 10px 16px; font-size: 15px; z-index: 10;
+  padding: 10px 16px; font-size: 15px; z-index: 12;
   animation: toastIn 0.2s ease-out;
 }
+.toast.go { display: flex; align-items: baseline; gap: 14px; color: inherit; border-top: 0; border-right: 0; border-bottom: 0; text-align: left; }
+.toast.go b { color: var(--acc); }
+.toast.go:hover { background: var(--acc); color: #14181a; }
+.toast.go:hover b { color: inherit; }
 @keyframes toastIn { from { opacity: 0; transform: translate(-50%, -8px); } }
 
 .loader {
@@ -135,8 +139,19 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--acc2); outl
   padding: 7px 18px; background: rgba(24, 28, 30, 0.86);
 }
 .cs-head h1 { margin: 0; font-size: 30px; font-weight: 600; font-style: italic; color: var(--acc); }
-.cs-filter { display: flex; align-items: center; gap: 10px; font-size: 20px; font-style: italic; }
-.cs-filter span { min-width: 170px; text-align: center; }
+.cs-filter { display: flex; gap: 6px; }
+.cs-filter button { min-width: 42px; padding: 2px 11px 4px; border-radius: 7px; font-size: 20px; font-style: italic; color: #e9edf5; background: rgba(255, 255, 255, 0.09); transition: background 0.12s; }
+.cs-filter button:hover:not(:disabled) { background: rgba(255, 255, 255, 0.2); }
+.cs-filter .on, .cs-filter .on:hover { background: var(--acc); color: #14181a; }
+.cs-filter button:disabled { opacity: 0.32; cursor: not-allowed; }
+.cs-specs { margin: 0; display: flex; background: rgba(24, 28, 30, 0.84); }
+.cs-specs div { flex: 1 1 auto; padding: 6px 18px 8px; border-left: 1px solid rgba(255, 255, 255, 0.1); }
+.cs-specs div:first-child { flex: none; border: 0; }
+.cs-specs dt { font-size: 15px; line-height: 1.15; color: #b4bdc0; }
+.cs-specs dd { margin: 0; font-size: 22px; line-height: 1.2; font-weight: 600; font-style: italic; white-space: nowrap; font-variant-numeric: tabular-nums; }
+/* klass belgisi: hamma ekranda bir xil (ui/Klass.jsx) */
+.klass { display: inline-block; min-width: 1.5em; padding: 0 0.3em; border-radius: 0.28em; text-align: center; font-weight: 700; font-style: normal; line-height: 1.3; color: #14181a; background: var(--k); text-shadow: none; }
+.klasses { display: inline-flex; align-items: center; gap: 0.3em; }
 .cs-arrow {
   flex: none; width: 36px; height: 36px; padding: 4px; border-radius: 50%;
   border: 2px solid rgba(255, 255, 255, 0.65); color: #fff; background: rgba(20, 24, 26, 0.35);
@@ -200,7 +215,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--acc2); outl
 .tn-title { display: flex; align-items: baseline; justify-content: space-between; padding: 6px 4px; pointer-events: none; }
 .tn-title h1 { margin: 0; font-size: 28px; font-weight: 600; font-style: italic; color: var(--lime); text-shadow: 0 1px 6px #000; }
 .tn-title h1 small { font-size: 18px; color: #c9d1d3; }
-.tn-title span { font-size: 17px; font-style: italic; color: #d5dcde; text-shadow: 0 1px 4px #000; }
+.tn-title > span { display: flex; align-items: center; gap: 8px; font-size: 17px; font-style: italic; color: #d5dcde; text-shadow: 0 1px 4px #000; }
 .tn-pos { position: relative; height: 6px; border-radius: 3px; background: rgba(150, 158, 161, 0.7); margin-bottom: 5px; }
 .tn-pos i { position: absolute; top: -1px; width: 8px; height: 8px; margin-left: -4px; border-radius: 50%; background: #fff; transition: left 0.18s; }
 .tn-strip { display: flex; align-items: center; gap: 8px; height: 84px; padding: 0 12px; border-radius: 9px; background: rgba(146, 154, 157, 0.72); }
@@ -380,3 +395,17 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--acc2); outl
   .or-page * { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
   .or-who input::placeholder { color: transparent; }
 }
+
+/* Poygaga taklif va xonaga qaytish (ui/Invite.jsx) */
+.inv { position: fixed; left: 50%; bottom: 104px; z-index: 11; display: grid; gap: 8px; width: min(620px, calc(100vw - 32px)); transform: translateX(-50%); font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif; }
+.inv > div { display: flex; align-items: center; gap: 10px; padding: 9px 12px 10px 16px; border-radius: 10px; border: 2px solid var(--acc); background: rgba(14, 17, 18, 0.95); box-shadow: 0 8px 30px rgba(0, 0, 0, 0.55); animation: invIn 0.22s ease-out; }
+/* garajda pastda narx va ko'rsatkichlar turadi */
+.inv.top { top: 200px; bottom: auto; }
+.inv .slim { justify-self: center; padding: 5px 7px 6px 16px; }
+.inv p { flex: 1; margin: 0; font-size: 21px; line-height: 1.15; }
+.inv small { display: block; font-size: 17px; color: #b9c2c4; }
+.inv button { padding: 4px 16px 5px; font-size: 20px; font-style: italic; white-space: nowrap; border: 2px solid rgba(255, 255, 255, 0.5); border-radius: 9px; }
+.inv button:hover, .inv button:focus-visible { border-color: var(--acc); color: var(--acc); outline: none; }
+.inv .yes { border-color: var(--acc); background: var(--acc); color: #14181a; }
+.inv .yes:hover, .inv .yes:focus-visible { color: #14181a; filter: brightness(1.12); }
+@keyframes invIn { from { opacity: 0; transform: translateY(12px); } }

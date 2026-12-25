@@ -508,7 +508,7 @@ export function Avenue({ length, players }) {
   const tex = keep('bunyodkor-tex', () => ({
     road: roadTexture('#f0b51e'), back: backTexture(), sky: skyTexture(), water: waterTexture(), pool: poolTexture(), name: signTexture(),
     ...Object.fromEntries(Object.entries(HOUSES).map(([k, make]) => [k, make()])),
-    signs: boardsTexture(), ads: adsTexture(), nums: numbersTexture(), check: checker(46, 4), start: gateTexture('START', 'UZ TUNING HOUSE', '#d3ef8a'),
+    signs: boardsTexture(), ads: adsTexture(), nums: numbersTexture(), check: checker(46, 4), start: gateTexture('START', 'DRAGSPEED42', '#d3ef8a'),
   }))
   const { finish } = keep(`marra-${length}`, () => ({ finish: gateTexture('MARRA', `${Math.round(length)} METR`, '#ff5a4a') }))
   const { shared, ...wet } = keep('bunyodkor-nam', () => {

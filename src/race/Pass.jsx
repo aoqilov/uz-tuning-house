@@ -562,7 +562,7 @@ export function Pass({ length, players }) {
     ridges.wrapS = THREE.RepeatWrapping
     return {
       ground, ridges, grit, road: roadTexture('#eceae4', '#7f7d7b'), dirt: turfTexture(), rock: rockTexture(), concrete: concreteTexture(), vault: vaultTexture(), panel: panelTexture(), plaster: plasterTexture(), tile: tileTexture(), marks: marksTexture(), words: wordsTexture(), trees: treesTexture(), sky: eveningTexture(),
-      signs: boardsTexture(), ads: adsTexture(), nums: numbersTexture(), check: checker(46, 4), start: gateTexture('START', 'UZ TUNING HOUSE', '#d3ef8a'),
+      signs: boardsTexture(), ads: adsTexture(), nums: numbersTexture(), check: checker(46, 4), start: gateTexture('START', 'DRAGSPEED42', '#d3ef8a'),
     }
   })
   const { finish } = keep(`marra-${length}`, () => ({ finish: gateTexture('MARRA', `${round(length)} METR`, '#ff5a4a') }))

@@ -5,7 +5,7 @@ import * as THREE from 'three'
 import { CARS } from '../data'
 import { useStore } from '../store'
 import { lens } from '../scene/RainLens'
-import { live, useRace } from './race'
+import { driven, live, useRace } from './race'
 import { WET } from './sim'
 import { LIGHT_GLSL } from './wet'
 import { STEP } from './Track'
@@ -42,7 +42,7 @@ export function RainClock({ players }) {
   const last = useMemo(() => new THREE.Vector3(NaN), [])
   useFrame(({ camera }, dt) => {
     const { phase, rivals } = useRace.getState()
-    const ids = [useStore.getState().carId, ...rivals.map((r) => r.id)]
+    const ids = [driven().carId, ...rivals.map((r) => r.id)]
     const d = Math.min(dt, 0.1)
     wetState.time.value += d
     const onMap = phase === 'map'

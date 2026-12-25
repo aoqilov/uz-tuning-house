@@ -25,40 +25,6 @@ def ray(p, d, tree=solid):
 setup(ray, solid, 1.82)
 
 
-def half_line(front, y, z_stop):
-    """Bamperning y balandlikdagi tashqi chizig'i: markazdan g'ildirak arkasigacha (o'ng yarmi), 1 sm qadam."""
-    sg = -1 if front else 1
-    pts = []
-    for th in np.radians(np.arange(0, 86, 0.5)):
-        d = np.array([math.sin(th), 0, sg * math.cos(th)])
-        hit, _ = ray(np.array([0, y, 1.5 * sg]) + d * 1.7, -d)
-        if hit is None or abs(hit[2]) < z_stop:
-            if pts and th > math.radians(30): break
-            continue
-        pts.append(hit)
-    P = np.array(pts)
-    P = smooth(P, 8)
-    s = arclen(P)
-    t = np.arange(0, s[-1], 0.01)
-    P = np.stack([np.interp(t, s, P[:, j]) for j in range(3)], 1)
-    P = smooth(P, 12)
-    P[0, 0] = 0
-    L = P[::-1].copy()
-    L[:, 0] *= -1
-    P = np.concatenate([L[:-1], P])
-    N = unit(smooth(outward(P), 12))
-    s = arclen(P)
-    return P, N, np.minimum(s, s[-1] - s), np.abs(P[:, 0])
-
-
-def lamp(g, z1, t, b, w):
-    for nm, m, d, e in (('lamp_box', 'black', 0.0, 0.010), ('lamp', 'tail', 0.006, 0.0)):
-        c = [(-w - e, t + e * .6), (w + e, t + e * .6), (w * .75 + e, b - e), (-w * .75 - e, b - e)]
-        v = np.array([[a, q, z1 - 0.05] for a, q in c] + [[a, q, z1 + d] for a, q in c])
-        f = [[3, 2, 1, 0], [4, 5, 6, 7]] + [[a, (a + 1) % 4, 4 + (a + 1) % 4, 4 + a] for a in range(4)]
-        add(g, nm, v, f, [[(0, 0), (0.05, 0), (0.05, 0.05), (0, 0.05)]] * 6, m, 20)
-
-
 def front(level):
     g = group(f'malibu-old-{level}')
     race = level == 'race'

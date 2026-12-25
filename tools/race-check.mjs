@@ -3,8 +3,10 @@
 //  2) har bir kuchaytirish va ularning hammasi birga mashinani haqiqatan tezlashtiradimi
 //  3) avtomat quti: gaz yashil chiroqqacha bosib turilsa ham 1-uzatmada tezlashadi, raqib ham joyida almashtirmaydi
 //  4) nam yo'l (yomg'irli karta): quruqdan sekin, gazni o'ynatgan bosib turgandan tez, raqiblar mahoratiga qarab tezlashadi
+//  5) klasslar: zavod holatidagi mashinalar kelishilgan klassda, kuchaytirish klassni pasaytirmaydi
 import { POWER, STOCK_POWER, powerIds, powerLabel } from '../src/race/power.js'
 import { KNOWN, LEVELS, kindOf, specOf } from '../src/race/specs.js'
+import { CLASSES, classOf, classTime } from '../src/race/klass.js'
 import { bestGears, gearSpeeds, packGears, pull, readGears, rules } from '../src/race/gears.js'
 import { DT, PERFECT, aiInput, aiPlan, autoShift, createRacer, grip, measure, rpmAt, step } from '../src/race/sim.js'
 
@@ -151,6 +153,27 @@ for (const id of KNOWN)
     bad += wrong.length
     console.log(`  ${`${id} ${st}`.padEnd(16)} 0–100: quruq ${n(dry.t100)}, bosib turib ${n(held.t100)}, gazni o'ynatib ${n(soft.t100)} s · 1000 m: ${n(held.finish)} → ${n(soft.finish)} s · raqiblar ${rivals.map((v) => n(v)).join(' / ')}${wrong.length ? `  XATO: ${wrong.join('; ')}` : ''}`)
   }
+
+/* ── Klasslar ── */
+// Foydalanuvchi bilan kelishilgan (2026-12-25). Yangi mashina qo'shilganda shu yerga ham yoziladi
+const AGREED = { matiz: 'D', spark: 'D', 'nexia-2': 'D', 'byd-song-plus': 'C', malibu: 'C', 'kia-k5': 'C', 'leapmotor-c10': 'C', 'skyline-r34': 'B', 'rx7-fd': 'B', 'supra-a80': 'B', 'zeekr-001': 'B', ferrari: 'A' }
+console.log('\nKlasslar (1000 m vaqti bo\'yicha)')
+const rank = (id) => CLASSES.findIndex((c) => c.id === id)
+for (const id of KNOWN) {
+  const [stock, full] = ['stock', 's2'].map((st) => ({ power: Object.fromEntries(Object.keys(POWER).map((p) => [p, st])) }))
+  const [a, b] = [classOf(id, stock), classOf(id, full)]
+  const wrong = []
+  if (a !== AGREED[id]) wrong.push(`kelishilgani ${AGREED[id] ?? 'yozilmagan'}`)
+  if (rank(b) < rank(a)) wrong.push('kuchaytirilganda klassi pasaydi')
+  // uzatmalarni ataylab yomon sozlab, klassni pasaytirib bo'lmasin
+  if (specOf(id).gears.length > 1) {
+    const slow = { ...stock, gears: packGears(id, specOf(id), gearSpeeds(specOf(id)).map((v) => v * 1.6)) }
+    if (!(measure(specOf(id, slow)).t1000 > classTime(id, stock) + 0.3)) wrong.push('sinov uzatmasi sekinlashtirmadi')
+    if (classOf(id, slow) !== a || classTime(id, slow) > classTime(id, stock)) wrong.push("yomon uzatma klassni o'zgartirdi")
+  }
+  bad += wrong.length
+  console.log(`  ${id.padEnd(16)} ${a} (${n(classTime(id, stock), 1)} s) → ${b} (${n(classTime(id, full), 1)} s)${wrong.length ? `  XATO: ${wrong.join('; ')}` : ''}`)
+}
 
 console.log(bad ? `\n${bad} ta xato` : "\nHammasi mos: 0 xato")
 process.exit(bad ? 1 : 0)

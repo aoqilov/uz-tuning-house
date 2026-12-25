@@ -52,4 +52,6 @@ export function remember(key, patch) {
   } catch { /* xotira yopiq bo'lsa — saqlanmaydi */ }
 }
 export const SETTINGS = 'uz-tuning-sozlama'
-export const GARAGE = 'uz-tuning-mashina'
+export const GARAGE = 'uz-tuning-mashina' // { car: tanlangan mashina, builds: { mashina: tuning kodi } }
+// eski ko'rinishi { car, build } edi: bitta tuning hamma mashinaga umumiy — endi u tanlangan mashinaniki
+export const buildsOf = (kept) => kept.builds ?? (kept.car && kept.build ? { [kept.car]: kept.build } : {})

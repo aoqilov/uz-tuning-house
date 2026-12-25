@@ -1,0 +1,19 @@
+{
+  "slot": "front",
+  "label": "Street lab",
+  "desc": "Ikki qavatli past lab, burchak qanotchalari",
+  "price": 3400000,
+  "materials": {
+    "trim": "trim",
+    "black": "black"
+  },
+  "source": {
+    "author": "DragSpeed42 (o'zimiz yasadik, tools/blender/make_matiz_aero.py)",
+    "license": "loyihaniki"
+  },
+  "cars": {
+    "matiz": {
+      "fit": {}
+    }
+  }
+}

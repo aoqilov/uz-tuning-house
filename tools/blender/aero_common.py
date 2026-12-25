@@ -5,8 +5,9 @@ from geom import *
 CFG = {}
 
 
-def setup(ray, solid, zmin):
-    CFG.update(ray=ray, solid=solid, zmin=zmin)
+def setup(ray, solid, zmin, centre=1.55):
+    """centre — burchakni aylanib o'lchash markazi (|z|): g'ildirak o'qi atrofida; kalta mashinada kichikroq."""
+    CFG.update(ray=ray, solid=solid, zmin=zmin, centre=centre)
 
 
 def add(parent, name, v, f, uv, mat, angle=35, twin=False):
@@ -18,7 +19,7 @@ def add(parent, name, v, f, uv, mat, angle=35, twin=False):
 def corner_path(front, y0, y1, a0, a1, step=0.01):
     """Kuzov burchagi bo'ylab chiziq (o'ng tomon): burchak a0→a1 (0 — markaz, 90 — yon), balandlik y0→y1."""
     sg = -1 if front else 1
-    O = np.array([0.0, 0.0, 1.55 * sg])
+    O = np.array([0.0, 0.0, CFG['centre'] * sg])
     pts = []
     for k in np.linspace(0, 1, 160):
         th = math.radians(a0 + (a1 - a0) * k)
@@ -31,6 +32,41 @@ def corner_path(front, y0, y1, a0, a1, step=0.01):
     t = np.arange(0, s[-1], step)
     P = np.stack([np.interp(t, s, P[:, j]) for j in range(3)], 1)
     return smooth(P, 25)
+
+
+def half_line(front, y, z_stop, centre=1.5):
+    """Bamperning y balandlikdagi tashqi chizig'i: markazdan g'ildirak arkasigacha (o'ng yarmi), 1 sm qadam."""
+    sg = -1 if front else 1
+    pts = []
+    for th in np.radians(np.arange(0, 86, 0.5)):
+        d = np.array([math.sin(th), 0, sg * math.cos(th)])
+        hit, _ = CFG['ray'](np.array([0, y, centre * sg]) + d * 1.7, -d, CFG['solid'])
+        if hit is None or abs(hit[2]) < z_stop:
+            if pts and th > math.radians(30): break
+            continue
+        pts.append(hit)
+    P = np.array(pts)
+    P = smooth(P, 8)
+    s = arclen(P)
+    t = np.arange(0, s[-1], 0.01)
+    P = np.stack([np.interp(t, s, P[:, j]) for j in range(3)], 1)
+    P = smooth(P, 12)
+    P[0, 0] = 0
+    L = P[::-1].copy()
+    L[:, 0] *= -1
+    P = np.concatenate([L[:-1], P])
+    N = unit(smooth(outward(P), 12))
+    s = arclen(P)
+    return P, N, np.minimum(s, s[-1] - s), np.abs(P[:, 0])
+
+
+def lamp(g, z1, t, b, w):
+    """O'rtadagi tuman (yomg'ir) chirog'i: qora quti ichida qizil trapetsiya."""
+    for nm, m, d, e in (('lamp_box', 'black', 0.0, 0.010), ('lamp', 'tail', 0.006, 0.0)):
+        c = [(-w - e, t + e * .6), (w + e, t + e * .6), (w * .75 + e, b - e), (-w * .75 - e, b - e)]
+        v = np.array([[a, q, z1 - 0.05] for a, q in c] + [[a, q, z1 + d] for a, q in c])
+        f = [[3, 2, 1, 0], [4, 5, 6, 7]] + [[a, (a + 1) % 4, 4 + (a + 1) % 4, 4 + a] for a in range(4)]
+        add(g, nm, v, f, [[(0, 0), (0.05, 0), (0.05, 0.05), (0, 0.05)]] * 6, m, 20)
 
 
 def outward(P):

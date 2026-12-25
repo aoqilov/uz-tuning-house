@@ -292,6 +292,8 @@ function createParts(prepared, cfg, maxAniso) {
   const headOn = new THREE.MeshStandardMaterial({ color: '#000000', emissive: '#f4f8ff', emissiveIntensity: 6, side: sideOf(P.headlights) })
   const tailOn = new THREE.MeshStandardMaterial({ color: '#000000', emissive: '#ff1a1a', emissiveIntensity: cfg.tailGlow ?? 5, side: sideOf(P.taillights) }) // tailGlow: katta qizil shisha oqarib ketmasin
   const lamps = [...swaps(findMeshes(root, P.headlights), headOn), ...swaps(findMeshes(root, P.taillights), tailOn)]
+  // tailPattern: chiroq ichidagi naqsh (tekstura) yonganda ham ko'rinib turadi (Spark)
+  if (cfg.tailPattern) for (const l of lamps) if (l.on === tailOn && l.off.map) l.on = Object.assign(tailOn.clone(), { emissive: new THREE.Color('#ff5a50'), emissiveMap: l.off.map, normalMap: l.off.normalMap })
 
   // Alohida materialli salon zonalari: parts.zones { zona: spec } (Malibu) yoki eski usul —
   // seats ← parts.leather, trim ← parts.accent (Ferrari).

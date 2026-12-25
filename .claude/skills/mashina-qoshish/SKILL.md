@@ -15,6 +15,7 @@ Foydalanuvchiga o'zbekcha javob bering. `.zip` ni `kiruvchi/` ichida yangi bo'sh
    Namuna sifatida `MALIBU` ga qarang. Taxmin qilingan nomlarni tekshiring.
    Poyga uchun kuchi, vazni va uzatmalarini `src/race/specs.js` ga qo'shing (yozilmasa umumiy qiymat ishlatiladi): turi (`kind`)
    va haqiqiy sinov raqami (`real`) bilan. `eff` ni `npm run race:check` 0 xato berguncha moslang.
+   Klassi (D–S) 1000 m vaqtidan o'zi chiqadi: to'g'riligini ko'rib, `tools/race-check.mjs` → `AGREED` ga yozing.
 4. **Suratga olish** (`model:shot` ni bittalab ishga tushiring: 3 ta sahifa birga ochilsa, yuklanish cho'zilib surat chiqmaydi)**:** `npm run model:shot -- --car cobalt --view home,part_side,part_rear,plate,plate_rear,interior --set '{"paint":"#b5121b"}'`,
    chiqqan rasmni Read bilan ko'ring. Tekshiring:
    - oldi to'g'ri tomondami (`normalize.flip`), g'ildiraklar yerdami va to'rttasi ham aylanish markazidami;
@@ -25,7 +26,8 @@ Foydalanuvchiga o'zbekcha javob bering. `.zip` ni `kiruvchi/` ichida yangi bo'sh
    Har biriga `npm run part:fit -- <id> --cars cobalt`, keyin `detal-qoshish` skill'idagi 4-bosqich.
 6. **Disk va bo'yoq:** `MALIBU` dagidek `wheelKit` (disk/balon chegaralari, arkani o'lchab), `panels` (kapot, tom, ko'zgu joylari) va `vinylY` ni yozing,
    suratda tekshiring: `--set '{"rimModel":"ysplit","vinyl":"center","panels":{"hood":"carbon"}}'`.
-7. **Yakun:** `npx vite build --outDir D:/tn-temp/dist-parts --emptyOutDir`, README → "Modellar va litsenziyalar" ga qator.
+7. **Litsenziya:** `src/licences.js` ga mashina id si va turini yozing (`by`, `nc`, noma'lum bo'lsa `yoq`): internetdagi saytga chiqishi shunga bog'liq.
+8. **Yakun:** `npx vite build --outDir D:/tn-temp/dist-parts --emptyOutDir`, README → "Modellar va litsenziyalar" ga qator.
 
 Hozircha faqat BYD'da bor va kontur/o'lchamlari unga xos: ochiladigan eshiklar (`doors`), tiniq salon (`cabin`), rul shakllari (`steer`), yukxona audiosi (`audio`).
 Bularni boshqa mashinaga o'z-o'zidan yoqmang; kerak bo'lsa alohida ish sifatida taklif qiling.

@@ -1,0 +1,41 @@
+{
+  "slot": "rear",
+  "label": "Race diffuzor",
+  "desc": "Baland qovurg'alar, 2 ta glushitel uchi, tuman chirog'i",
+  "price": 8300000,
+  "materials": {
+    "trim": "trim",
+    "black": "black",
+    "chrome": "chrome",
+    "tail": "tail"
+  },
+  "source": {
+    "author": "DragSpeed42 (o'zimiz yasadik, tools/blender/make_matiz_aero.py)",
+    "license": "loyihaniki"
+  },
+  "cars": {
+    "matiz": {
+      "fit": {},
+      "hide": [
+        {
+          "mats": [
+            "Trim"
+          ],
+          "box": [
+            [-0.5, 0.18, 1.5],
+            [0.5, 0.345, 1.76]
+          ]
+        },
+        {
+          "mats": [
+            "Metal"
+          ],
+          "box": [
+            [-0.5, 0.2, 1.62],
+            [0.5, 0.345, 1.76]
+          ]
+        }
+      ]
+    }
+  }
+}

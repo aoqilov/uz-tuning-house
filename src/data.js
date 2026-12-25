@@ -3,6 +3,7 @@ import { activeParts, hasTrim, partOf } from './parts'
 import { DEFAULT_STEER, steerItems } from './steering'
 import { STOCK_POWER } from './race/power'
 import { hasOwnGears, kindOf, partsOf } from './race/specs'
+import { SITE, allowed } from './licences'
 
 // ─────────────────────────────────────────────────────────────
 //  Barcha sozlamalar, narxlar va statlar shu yerda.
@@ -464,6 +465,141 @@ const RX7 = {
   },
 }
 
+// Material nomlarini tools/matiz.mjs beradi
+const MATIZ = {
+  id: 'matiz',
+  name: 'Chevrolet Matiz Best',
+  brand: 'Chevrolet', model: 'Matiz Best', shape: 'hatch',
+  tag: '1.0 · 63 O.K.',
+  url: '/models/matiz.glb',
+  credit: '3D model: “Daewoo Matiz” — nyranarod (Sketchfab), Sketchfab Standard litsenziyasi. O\'zgartirilgan: materiallari ajratilgan, g\'ildiragi zavod o\'lchamida, belgilari Chevrolet.',
+  normalize: { length: 3.497, flip: true },
+  defaultPaint: '#798bca',
+  parts: {
+    body: { mats: ['CarPaint', 'HoodPaint', 'RoofPaint', 'TrunkPaint'] },
+    glass: { mats: ['Window'] },
+    rims: { mats: ['Rim'] },
+    headlights: { mats: ['HeadLED'] },
+    taillights: { mats: ['TailLens', 'TailLamp', 'TailStop'] },
+    interior: { mats: ['Seat', 'Dash', 'Console', 'DashTrim', 'DoorPanel', 'Headliner', 'Floor', 'Cabin', 'Steering', 'SteeringHub'] },
+    zones: {
+      seats: { mats: ['Seat'] }, dash: { mats: ['Dash'] }, console: { mats: ['Console'] }, doors: { mats: ['DoorPanel'] },
+      steering: { mats: ['Steering'] }, headliner: { mats: ['Headliner'] }, floor: { mats: ['Floor'] },
+    },
+  },
+  salonTint: true,
+  zones: ['seats', 'dash', 'console', 'doors', 'steering', 'headliner', 'floor'],
+  zoneStock: { seats: '#3f4044', dash: '#3a3b3f', console: '#2b2c2f', doors: '#3a3b3f', steering: '#1f2022', headliner: '#8d8c88', floor: '#1c1d1f' },
+  wheels: { split: ['Tire', 'Rim', 'RimBadge', 'RimBadgeGold', 'BrakeDisk', 'Caliper'], hub: 'Tire' },
+  // zavodniki 155/65 R13; orqa arka radiusi 0.295 m: kattaroq balon qanotga tegadi
+  wheelKit: { width: 155, stock: { inch: 13, tire: 53 }, inch: [13, 15], tire: [51, 56], fit: 0.654, mesh: { tire: ['Tire'], brake: ['BrakeDisk', 'Caliper'], badge: ['RimBadge', 'RimBadgeGold'] } },
+  panels: {
+    hood: { box: [[-0.6, 0.57, -1.7], [0.6, 1.0, -1.01]] },
+    roof: { box: [[-0.53, 1.33, -0.34], [0.53, 1.48, 1.27]] },
+    trunk: { box: [[-0.63, 0.6, 1.13], [0.63, 1.45, 1.73]] }, // orqa oynali eshik
+  }, // ko'zgulari qora plastik, bo'yalmaydi
+  vinylY: [0.17, 0.85],
+  tailGlow: 1.6,
+  headlightPos: [0.49, 0.7, -1.62],
+  ambientPos: [0, 0.9, -0.3],
+  neonSize: [2.7, 5.1],
+  plates: { front: { y: 0.46, z: -1.752 }, rear: { y: 0.795, z: 1.667, tilt: 20 } },
+  views: { // mashina kichik: umumiy kameralar yaqinroq
+    home: { pos: [-3.8, 1.35, -4.4], target: [0, 0.6, 0] },
+    paint: { pos: [-4.3, 2.1, -2.9], target: [0, 0.65, 0] },
+    vinyl: { pos: [-4.3, 1.7, -2.2], target: [0, 0.7, 0.1] },
+    bumper: { pos: [-1.9, 0.75, -4.2], target: [-0.05, 0.5, -1.3] },
+    lamps: { pos: [-1.9, 0.95, -4.3], target: [0, 0.6, -1.3] },
+    tint: { pos: [-5.0, 1.35, 0.2], target: [0, 0.85, 0] },
+    stance: { pos: [-3.7, 0.34, -2.5], target: [0, 0.45, 0] },
+    neon: { pos: [-3.3, 0.55, 3.7], target: [0, 0.25, 0.1] },
+    mirrors: { pos: [-2.8, 1.45, -2.4], target: [-0.6, 0.95, -0.4] },
+    part_rear: { pos: [-2.1, 0.95, 4.2], target: [0.2, 0.65, 1.4] },
+    part_spoiler: { pos: [-2.3, 1.9, 4.1], target: [0.1, 1.1, 1.2] },
+    part_hood: { pos: [-2.0, 2.0, -3.8], target: [0.2, 0.8, -1.1] },
+    part_side: { pos: [-3.9, 0.9, -1.4], target: [0, 0.6, 0.1] },
+    part_lights: { pos: [-1.15, 0.95, -3.2], target: [-0.2, 0.68, -1.3] },
+    part_roof: { pos: [-3.0, 2.9, 2.8], target: [0, 1.2, 0] },
+    rims: { pos: [-2.4, 0.55, -2.3], target: [-0.7, 0.28, -1.1] },
+    tires: { pos: [2.4, 0.55, -2.3], target: [0.7, 0.28, -1.1] },
+    interior: { pos: [0.1, 1.2, 0.2], target: [-0.08, 0.86, -0.6], close: true, fov: 66 },
+    salon_seats: { pos: [0.06, 1.2, -0.42], target: [0.02, 0.72, 0.5], close: true, fov: 78 },
+    salon_console: { pos: [0.02, 1.2, 0.1], target: [0, 0.68, -0.6], close: true, fov: 58 },
+    salon_steering: { pos: [-0.27, 1.16, 0.06], target: [-0.32, 0.86, -0.6], close: true, fov: 58 },
+    salon_doors: { pos: [0.28, 1.12, 0.05], target: [-0.66, 0.66, -0.25], close: true, fov: 64 },
+    salon_headliner: { pos: [0, 0.95, 0.5], target: [0, 1.36, -0.25], close: true, fov: 74 },
+    salon_floor: { pos: [0.02, 1.18, 0.1], target: [-0.3, 0.3, -0.45], close: true, fov: 66 },
+  },
+}
+
+// Blender'da noldan yig'ilgan (tools/blender/make_spark.py): shakli reference-model-byd/spark dagi rasmlardan o'lchangan
+const SPARK = {
+  id: 'spark',
+  name: 'Chevrolet Spark',
+  brand: 'Chevrolet', model: 'Spark', shape: 'hatch',
+  tag: '1.2 · 84 O.K.',
+  url: '/models/spark.glb',
+  credit: '3D model: DragSpeed42 — Blender\'da rasmlar bo\'yicha noldan yasalgan.',
+  normalize: { length: 3.696, flip: false },
+  defaultPaint: '#86ab45',
+  parts: {
+    body: { mats: ['CarPaint', 'HoodPaint', 'RoofPaint', 'TrunkPaint', 'MirrorPaint'] },
+    glass: { mats: ['Window'] },
+    rims: { mats: ['Rim'] },
+    headlights: { mats: ['HeadLED'] },
+    taillights: { mats: ['TailLens', 'TailLamp', 'TailStop'] },
+    interior: { mats: ['Seat', 'Dash', 'Console', 'DashTrim', 'DoorPanel', 'Headliner', 'Floor', 'Cabin', 'Steering', 'SteeringHub'] },
+    zones: {
+      seats: { mats: ['Seat'] }, dash: { mats: ['Dash'] }, console: { mats: ['Console'] }, doors: { mats: ['DoorPanel'] },
+      steering: { mats: ['Steering'] }, headliner: { mats: ['Headliner'] }, floor: { mats: ['Floor'] },
+    },
+  },
+  salonTint: true,
+  zones: ['seats', 'dash', 'console', 'doors', 'steering', 'headliner', 'floor'],
+  zoneStock: { seats: '#8f8f8c', dash: '#2c2d30', console: '#232427', doors: '#303135', steering: '#1c1d1f', headliner: '#8d8c88', floor: '#1b1c1e' },
+  wheels: { split: ['Tire', 'Rim', 'RimDark', 'RimBadge', 'RimBadgeGold', 'BrakeDisk', 'Caliper'], hub: 'Tire' },
+  // rasmdagi disk 16 dyuym (zavodda 185/55 R15 ham bor); arka radiusi 0.33 m
+  wheelKit: { width: 185, stock: { inch: 16, tire: 58 }, inch: [14, 17], tire: [56, 61], fit: 0.817, mesh: { tire: ['Tire'], brake: ['BrakeDisk', 'Caliper'], badge: ['RimBadge', 'RimBadgeGold'] } },
+  panels: {
+    hood: { box: [[-0.72, 0.66, -1.76], [0.72, 1.06, -0.94]] },
+    roof: { box: [[-0.6, 1.33, -0.36], [0.6, 1.55, 1.48]] },
+    trunk: { box: [[-0.7, 0.6, 1.33], [0.7, 1.5, 1.82]] }, // orqa eshik va tom qanoti
+    mirrors: { box: [[0.8, 0.9, -0.42], [1.08, 1.12, -0.2]] },
+  },
+  vinylY: [0.2, 0.9],
+  tailGlow: 1.6, tailPattern: true,
+  headlightPos: [0.57, 0.76, -1.5],
+  ambientPos: [0, 0.95, -0.2],
+  neonSize: [2.9, 5.4],
+  plates: { front: { y: 0.43, z: -1.862, tilt: 12 }, rear: { y: 0.784, z: 1.766, tilt: 7 } },
+  views: { // mashina kichik: umumiy kameralar yaqinroq
+    home: { pos: [-3.9, 1.4, -4.5], target: [0, 0.64, 0] },
+    paint: { pos: [-4.4, 2.15, -3.0], target: [0, 0.68, 0] },
+    vinyl: { pos: [-4.4, 1.75, -2.3], target: [0, 0.72, 0.1] },
+    bumper: { pos: [-2.0, 0.78, -4.4], target: [-0.05, 0.52, -1.4] },
+    lamps: { pos: [-2.0, 1.0, -4.5], target: [0, 0.65, -1.4] },
+    tint: { pos: [-5.1, 1.4, 0.2], target: [0, 0.9, 0] },
+    stance: { pos: [-3.8, 0.35, -2.6], target: [0, 0.48, 0] },
+    neon: { pos: [-3.4, 0.56, 3.8], target: [0, 0.27, 0.1] },
+    mirrors: { pos: [-2.9, 1.5, -2.4], target: [-0.75, 1.0, -0.3] },
+    part_rear: { pos: [-2.2, 1.0, 4.4], target: [0.2, 0.68, 1.5] },
+    part_spoiler: { pos: [-2.4, 2.0, 4.3], target: [0.1, 1.15, 1.3] },
+    part_hood: { pos: [-2.1, 2.1, -4.0], target: [0.2, 0.85, -1.2] },
+    part_side: { pos: [-4.0, 0.95, -1.5], target: [0, 0.62, 0.1] },
+    part_lights: { pos: [-1.3, 1.02, -3.3], target: [-0.28, 0.74, -1.4] },
+    part_roof: { pos: [-3.1, 3.0, 2.9], target: [0, 1.25, 0] },
+    rims: { pos: [-2.5, 0.6, -2.4], target: [-0.78, 0.3, -1.07] },
+    tires: { pos: [2.5, 0.6, -2.4], target: [0.78, 0.3, -1.07] },
+    interior: { pos: [0.04, 1.24, 0.24], target: [-0.08, 0.9, -0.6], close: true, fov: 66 },
+    salon_seats: { pos: [0.05, 1.24, -0.45], target: [0.02, 0.76, 0.5], close: true, fov: 78 },
+    salon_console: { pos: [0.02, 1.2, 0.14], target: [0, 0.7, -0.5], close: true, fov: 58 },
+    salon_steering: { pos: [-0.29, 1.2, 0.12], target: [-0.345, 0.9, -0.5], close: true, fov: 58 },
+    salon_doors: { pos: [0.3, 1.16, 0.06], target: [-0.7, 0.72, -0.25], close: true, fov: 64 },
+    salon_headliner: { pos: [0, 1.0, 0.55], target: [0, 1.42, -0.2], close: true, fov: 74 },
+    salon_floor: { pos: [0.02, 1.2, 0.1], target: [-0.32, 0.36, -0.4], close: true, fov: 66 },
+  },
+}
+
 // Sinov uchun qo'shilgan: modelning muallifi va litsenziyasi aniqlanmagan (README ga qarang)
 const ZEEKR = {
   id: 'zeekr-001',
@@ -518,6 +654,8 @@ export const CARS = [
   BYD_SONG_PLUS,
   MALIBU,
   NEXIA_2,
+  MATIZ,
+  SPARK,
   LEAPMOTOR_C10,
   KIA_K5,
   SKYLINE,
@@ -529,17 +667,8 @@ export const CARS = [
   { id: 'cobalt', name: 'Cobalt', brand: 'Chevrolet', model: 'Cobalt', shape: 'sedan', tag: '3D MODEL KERAK' },
   { id: 'gentra', name: 'Gentra', brand: 'Chevrolet', model: 'Gentra', shape: 'sedan', tag: '3D MODEL KERAK' },
   { id: 'lacetti', name: 'Lacetti', brand: 'Chevrolet', model: 'Lacetti', shape: 'sedan', tag: '3D MODEL KERAK' },
-  { id: 'spark', name: 'Spark', brand: 'Chevrolet', model: 'Spark', shape: 'hatch', tag: '3D MODEL KERAK' },
-  { id: 'matiz', name: 'Matiz', brand: 'Daewoo', model: 'Matiz', shape: 'hatch', tag: '3D MODEL KERAK' },
   { id: 'damas', name: 'Damas', brand: 'Chevrolet', model: 'Damas', shape: 'van', tag: '3D MODEL KERAK' },
-]
-
-// "Mashina tanlash" ekranidagi turkumlar
-export const CAR_FILTERS = [
-  { label: 'Barcha mashinalar', test: () => true },
-  { label: '3D modeli tayyor', test: (c) => !!c.url },
-  ...[...new Set(CARS.map((c) => c.brand))].map((b) => ({ label: b, test: (c) => c.brand === b })),
-]
+].filter((c) => SITE === 'uy' || (c.url && allowed(c.id, SITE))) // internetdagi saytga chiqmaydiganlari — licences.js
 
 // Birinchi katakcha ("Zavod rangi") har bir mashinaning defaultPaint'idan olinadi
 export const PAINTS = [
@@ -634,7 +763,7 @@ export const RIM_MODELS = {
   deepmesh: { label: "Chuqur to'r", price: 16_000_000 },
   classic: { label: 'Klassik', price: 13_500_000 },
 }
-export const RIM_SIZES = [14, 15, 16, 17, 18, 19, 20, 21, 22]
+export const RIM_SIZES = [13, 14, 15, 16, 17, 18, 19, 20, 21, 22]
 const STOCK_WHEEL = { inch: 19, tire: 72 } // wheelKit'i yo'q mashina uchun
 
 // Shu mashinadagi disk modeli, disk (dyuym) va balon (sm) o'lchami. wheelKit yo'q bo'lsa — zavod holati
@@ -875,11 +1004,12 @@ export const VIEWS = {
   part_spoiler: { pos: [-2.7, 1.9, 5.0], target: [0.1, 0.95, 1.6] },
   part_hood: { pos: [-2.4, 2.2, -4.7], target: [0.25, 0.8, -1.4] },
   part_side: { pos: [-4.7, 0.9, -1.6], target: [0, 0.5, 0.1] },
+  part_lights: { pos: [-1.7, 0.95, -4.4], target: [-0.3, 0.66, -1.7] },
   part_roof: { pos: [-3.6, 3.2, 3.2], target: [0, 1.2, 0] },
 }
 
 // Muhitlar. Ixtiyoriy bayroqlar: ceiling: 'hex' — shiftda olti burchakli chiroq to'ri (kuzovda ham aks etadi),
-// logo — neon "UZ TUNING HOUSE" yozuvi, marks — poldagi bo'yalgan belgilar, pulse — neon panellar sekin "nafas oladi",
+// logo — neon "DRAGSPEED42" yozuvi, marks — poldagi bo'yalgan belgilar, pulse — neon panellar sekin "nafas oladi",
 // ring: false — platforma halqasi yo'q, room — yopiq xona (devorlar, shift; kamera xona ichida qoladi)
 // hall — "Underground" zali (scene/UndergroundHall.jsx), maxDist — kamera ustunlargacha yetmasligi uchun
 // street — "Tungi ko'cha" (scene/NightStreet.jsx): fon kamera bilan buriladi, sun ham ko'chaga nisbatan (+Z — kamera tomon)
@@ -980,7 +1110,7 @@ export function visualRating(b, car) {
 }
 
 // Buyurtma varag'i (ui/Order.jsx). telegram — do'kon foydalanuvchi nomi (@ siz); bo'sh bo'lsa mijoz kimga yuborishni o'zi tanlaydi
-export const SHOP = { name: 'UZ Tuning House', phone: '', telegram: '' }
+export const SHOP = { name: 'DragSpeed42', phone: '', telegram: '' }
 
 const paintName = (hex) => PAINTS.find((p) => p.hex === hex)?.name ?? 'maxsus rang'
 

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useGLTF } from '@react-three/drei'
 import { MOODS, computePrice, formatSum, visualRating } from '../data'
+import { SITE } from '../licences'
 import { rules } from '../race/gears'
 import { specOf, statsOf } from '../race/specs'
 import { buildMenu, locate } from '../menu'
@@ -10,6 +11,7 @@ import { audio, play, setAudio } from '../sound'
 import { encodeBuild, useActiveCar, useStore } from '../store'
 import { GearPanel } from './GearPanel'
 import { Arrow, MenuIcon, ToolIcon } from './icons'
+import { CarKlass } from './Klass'
 import { PlatePanel } from './PlatePanel'
 
 const priceText = (p) => (p === undefined ? '' : p ? `+${formatSum(p)} so'm` : 'Bepul')
@@ -157,7 +159,7 @@ function Bill({ bill }) {
         {bill.items.map(([name, p]) => <li key={name}><span>{name}</span><span>{formatSum(p)}</span></li>)}
       </ul>
       <p><span>Jami</span><b>{formatSum(bill.total)} so'm</b></p>
-      <button className="cta" disabled={!bill.items.length} onClick={openOrder}>Buyurtma berish</button>
+      {SITE !== 'notijoriy' && <button className="cta" disabled={!bill.items.length} onClick={openOrder}>Buyurtma berish</button>}
     </section>
   )
 }
@@ -287,7 +289,7 @@ export function Tune() {
       <div className="tn-top">
         <div className="tn-title">
           <h1>{title}</h1>
-          <span>{car.name}</span>
+          <span><CarKlass carId={car.id} build={s.build} was={s.saved ?? s.build} />{car.name}</span>
         </div>
         <Strip items={items} at={at} shape={car.shape} onPick={focus} onEnter={enter} />
       </div>

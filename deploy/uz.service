@@ -1,0 +1,37 @@
+# O'yin serveri. deploy/setup.sh o'rnatadi; token va shunga o'xshash sirlar — /srv/uz/.env da
+[Unit]
+Description=DragSpeed42 o'yin serveri
+Wants=network-online.target
+After=network-online.target
+StartLimitIntervalSec=0
+
+[Service]
+User=uz
+Group=uz
+WorkingDirectory=/srv/uz/current
+EnvironmentFile=/srv/uz/.env
+Environment=NODE_ENV=production PORT=8787 HTTPS=1 PROXY=1 DB_FILE=/srv/uz/data/uz.db
+ExecStart=/usr/local/bin/node --disable-warning=ExperimentalWarning server/index.mjs
+Restart=always
+RestartSec=3
+TimeoutStopSec=10
+UMask=0077
+
+# server buzib kirilsa ham, u faqat o'z bazasiga yoza oladi
+ProtectSystem=strict
+ReadWritePaths=/srv/uz/data
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+RestrictSUIDSGID=yes
+RestrictNamespaces=yes
+LockPersonality=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
+
+[Install]
+WantedBy=multi-user.target

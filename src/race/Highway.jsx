@@ -892,7 +892,7 @@ export function Highway({ length, players }) {
     road: roadTexture(), turf: turfTexture(), flowers: flowersTexture(), fence: fenceTexture(), ribs: ribsTexture(), lattice: latticeTexture(),
     sign: signTexture(), names: namesTexture(), trees: treesTexture(), shade: shadeTexture(), sky: skyTexture(),
     ...Object.fromEntries(Object.entries(DAY_FACADES).map(([k, make]) => [k, make()])),
-    signs: boardsTexture(), ads: adsTexture(), nums: numbersTexture(), check: checker(46, 4), start: gateTexture('START', 'UZ TUNING HOUSE', '#d3ef8a'),
+    signs: boardsTexture(), ads: adsTexture(), nums: numbersTexture(), check: checker(46, 4), start: gateTexture('START', 'DRAGSPEED42', '#d3ef8a'),
   }))
   const { finish } = keep(`marra-${length}`, () => ({ finish: gateTexture('MARRA', `${Math.round(length)} METR`, '#ff5a4a') }))
   const mat = keep('yangi-mat', () => ({

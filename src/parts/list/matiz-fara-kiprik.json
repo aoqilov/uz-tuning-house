@@ -1,0 +1,18 @@
+{
+  "slot": "lights",
+  "label": "Kiprik",
+  "desc": "Fara ustida kuzov rangidagi «qosh»",
+  "price": 700000,
+  "materials": {
+    "paint": "paint"
+  },
+  "source": {
+    "author": "DragSpeed42 (o'zimiz yasadik, tools/blender/make_matiz_lamps.py)",
+    "license": "loyihaniki"
+  },
+  "cars": {
+    "matiz": {
+      "fit": {}
+    }
+  }
+}

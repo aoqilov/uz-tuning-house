@@ -47,7 +47,7 @@ function bodyShop(car, b) {
     const active = partOf(b, car, slot)
     const before = extra.before ?? [{ id: 'stock', label: 'Zavod', price: 0, patch: { parts: { ...b.parts, [slot]: 'stock' } } }]
     if (before.length + list.length < 2) return
-    items.push({ id: slot, label: extra.label ?? SLOTS[slot].label, icon: slot, view: SLOTS[slot].view, sound: 'wrench', options: [...before, ...list], value: active?.id ?? extra.value ?? 'stock', note: active ? (hasTrim(active) ? trimNote(b.partTrim[slot]) : undefined) : extra.note })
+    items.push({ id: slot, label: extra.label ?? SLOTS[slot].label, icon: slot, view: SLOTS[slot].view, sound: 'wrench', lights: SLOTS[slot].lights, options: [...before, ...list], value: active?.id ?? extra.value ?? 'stock', note: active ? (hasTrim(active) ? trimNote(b.partTrim[slot]) : undefined) : extra.note })
     if (active && hasTrim(active))
       items.push({
         id: `${slot}_trim`, label: `${SLOTS[slot].label} — qoplama`, icon: 'carbon', view: SLOTS[slot].view, sound: 'spray',

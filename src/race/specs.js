@@ -47,6 +47,22 @@ const SPECS = {
     torque: [[800, 95], [1800, 124], [3000, 142], [4000, 150], [5000, 145], [5800, 132], [6400, 112]],
     gears: [3.545, 1.952, 1.276, 0.892, 0.707], final: 3.944, shift: 0.45, launch: [2700, 3600], voice: { cyl: 4, ev: 0 }, hp: 109,
   },
+  // real: Matiz 1.0 MT Best pasporti (drom.ru) — 63 o.k., 87.3 Nm, 770 kg, 15.2 s, 145 km/soat ("За рулём" sinovida 15.9 s).
+  // Uzatma nisbatlari taxminiy: zavod jadvali topilmadi
+  matiz: {
+    kind: 'na', eff: 0.77, real: { t100: 15.2 },
+    mass: 845, radius: 0.266, drive: 'fwd', mu: 0.88, cda: 0.68, idle: 850, redline: 6200,
+    torque: [[800, 58], [1800, 73], [3000, 83], [4200, 87], [5400, 82], [6000, 72], [6300, 64]],
+    gears: [3.42, 1.95, 1.28, 0.89, 0.76], final: 4.1, shift: 0.48, launch: [2700, 3600], voice: { cyl: 4, ev: 0 }, hp: 63,
+  },
+  // real: MotorWeek sinovi, 2013 Spark 1.2 5MT — 0–60 mil 11.3 s, 402 m 18.2 s. Pasporti (auto.ru): 84 o.k., 111 Nm, 12.1 s, 164 km/soat; vazni 1029 kg (edmunds).
+  // Uzatma nisbatlari taxminiy: zavod jadvali topilmadi
+  spark: {
+    kind: 'na', eff: 0.92, real: { t60: 11.3, t402: 18.2 },
+    mass: 1105, radius: 0.292, drive: 'fwd', mu: 0.9, cda: 0.7, idle: 850, redline: 6500,
+    torque: [[800, 72], [1800, 92], [3000, 104], [4000, 109], [4800, 111], [5600, 105], [6400, 92], [6600, 86]],
+    gears: [3.54, 1.86, 1.28, 0.95, 0.76], final: 4.2, shift: 0.45, launch: [2800, 3700], voice: { cyl: 4, ev: 0 }, hp: 84,
+  },
   // real: Quattroruote, 458 Italia
   ferrari: {
     kind: 'na', eff: 0.9, real: { t100: 3.3, t200: 9.7, t402: 11, t1000: 19.8 },
@@ -120,15 +136,13 @@ const cache = new Map()
 export function statsOf(carId, build, wet = false) {
   const key = `${wet}|${carId}|${JSON.stringify(build.power)}|${build.gears}`
   if (!cache.has(key)) {
+    if (cache.size > 2000) cache.clear() // server uzoq ishlaydi: xotira to'lib bormasin
     const spec = specOf(carId, build)
     const { t100, t1000 } = measure(spec, undefined, wet)
     cache.set(key, { hp: spec.hp, t100, t1000 })
   }
   return cache.get(key)
 }
-
-// Dastlab taklif qilinadigan teng raqib (ro'yxatda yo'q bo'lsa — xuddi shu model)
-export const MATCH = { 'byd-song-plus': 'malibu', malibu: 'byd-song-plus' }
 
 // Raqib mahorati: react — kechikish (s), launch — yashil zona o'rtasidan og'ish (ulush),
 // shift — qizil chiziqqa nisbatan almashtirish nuqtasi [dan, gacha], nos — nitro yoqish tezligi (km/soat) [dan, gacha],

@@ -328,10 +328,10 @@ const neonSign = () =>
       }
     }
     g.setTransform(1, -0.07, -0.18, 1, 50, 36)
-    g.font = 'italic 900 210px "Arial Black", Arial, sans-serif'
-    tube('#5fb4ff', () => g.strokeText('UZ', w * 0.5, h * 0.32))
-    g.font = 'italic 900 148px "Arial Black", Arial, sans-serif'
-    tube('#ff3b46', () => g.strokeText('TUNING', w * 0.5, h * 0.7))
+    g.font = 'italic 900 190px "Arial Black", Arial, sans-serif'
+    tube('#5fb4ff', () => g.strokeText('DRAG', w * 0.5, h * 0.32))
+    g.font = 'italic 900 142px "Arial Black", Arial, sans-serif'
+    tube('#ff3b46', () => g.strokeText('SPEED42', w * 0.5, h * 0.7))
     tube('#ff3b46', () => {
       g.beginPath()
       g.moveTo(w * 0.14, h * 0.89)

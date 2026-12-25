@@ -5,6 +5,8 @@ Kuzov yuzasi (uchburchaklar, mashina koordinatalarida) tools/wings.mjs dan kelad
   npm run wings        (tools/wings.mjs: o'lchash → shu skript → siqish)
 
 Yangi mashina: CARS ga qator qo'shing. edge_y — shu balandlikdan yuqoridagi eng orqa nuqta qirra hisoblanadi, half — qanotning yarim eni.
+  edge_drop — qirra chetga qarab pasaysa (m / m²), z0 — qidirish shu z dan boshlanadi (kalta mashinada kichikroq).
+  dual — ikki qavatli tom qanotining o'lchami (1 — BYD niki), gt.s — GT oyog'i va chet plastinkalari o'lchami.
 """
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -12,12 +14,14 @@ from geom import *
 
 SRC, OUT = sys.argv[sys.argv.index('--') + 1:][:2]
 CARS = {
-    'byd-song-plus': dict(id='byd', edge_y=1.50, half=0.565, lip=(0.13, 0.016, 0.05), duck=None, dual=True,
+    'byd-song-plus': dict(id='byd', edge_y=1.50, half=0.565, lip=(0.13, 0.016, 0.05), duck=None, dual=1.0,
                           gt=dict(span=1.24, chord=0.25, y=1.835, z=2.00, leg_x=0.36, foot=1.70)),
     'malibu': dict(id='malibu', edge_y=0.95, half=0.70, lip=(0.09, 0.024, 0.018), duck=(0.20, 0.075, 0.055),
                    gt=dict(span=1.52, chord=0.27, y=1.375, z=2.36, leg_x=0.42, foot=2.12)),
     'ferrari': dict(id='ferrari', edge_y=0.88, half=0.60, lip=(0.08, 0.024, 0.02), duck=(0.17, 0.075, 0.05),
                     gt=dict(span=1.62, chord=0.28, y=1.245, z=2.10, leg_x=0.40, foot=1.92)),
+    'matiz': dict(id='matiz', edge_y=1.389, edge_drop=0.088, z0=0.9, half=0.50, lip=(0.085, 0.014, 0.045), duck=None, dual=0.76,
+                  gt=dict(span=1.06, chord=0.19, y=1.615, z=1.34, leg_x=0.30, foot=1.10, s=0.72)),
 }
 bpy.ops.wm.read_factory_settings(use_empty=True)
 MATS.update({'trim': material('trim', (0.03, 0.03, 0.035), 0.2, 0.3), 'black': material('black', (0.01, 0.01, 0.01), 0.1, 0.12)})
@@ -30,13 +34,13 @@ def add(parent, name, v, f, uv, mat='trim', angle=35, twin=False):
 
 
 class Body:
-    def __init__(self, car, edge_y, half, **_):
+    def __init__(self, car, edge_y, half, edge_drop=0.0, z0=1.4, **_):
         a = np.fromfile(os.path.join(SRC, car + '.bin'), '<f4').reshape(-1, 3)
         self.tree = BVHTree.FromPolygons([Vector(p) for p in a], [(i, i + 1, i + 2) for i in range(0, len(a), 3)])
         self.x = np.linspace(-half, half, 57)
         z = []
         for x in self.x:
-            zs = [q for q in np.arange(1.4, 2.6, 0.002) if min(self.top(x, q), self.top(-x, q)) > edge_y]
+            zs = [q for q in np.arange(z0, 2.6, 0.002) if min(self.top(x, q), self.top(-x, q)) > edge_y - edge_drop * x * x]
             z.append(max(zs))
         self.z = smooth(np.array(z)[:, None], 6)[:, 0]
 
@@ -126,7 +130,7 @@ def plate(L, R, x, thick):
     return v, f, uv + [q] * 2
 
 
-def gt_wing(g, body, span, chord, y, z, leg_x, foot):
+def gt_wing(g, body, span, chord, y, z, leg_x, foot, s=1.0):
     v, f, uv = wing(span, chord, y, z, 9, 4, bow=0.012, mid_chord=1.1)
     add(g, 'wing', v, f, uv, angle=40)
     a = math.radians(9)
@@ -136,17 +140,17 @@ def gt_wing(g, body, span, chord, y, z, leg_x, foot):
     # chet plastinkalar
     x = span / 2 + 0.003
     c = chord
-    pl = [(z - c * 0.62, y - 0.035), (z - c * 0.50, y + 0.030), (z + c * 0.10, y + 0.075), (z + c * 0.66, y + 0.095),
-          (z + c * 0.72, y + 0.02), (z + c * 0.52, y - 0.075), (z - c * 0.10, y - 0.095), (z - c * 0.50, y - 0.085)]
+    pl = [(z - c * 0.62, y - 0.035 * s), (z - c * 0.50, y + 0.030 * s), (z + c * 0.10, y + 0.075 * s), (z + c * 0.66, y + 0.095 * s),
+          (z + c * 0.72, y + 0.02 * s), (z + c * 0.52, y - 0.075 * s), (z - c * 0.10, y - 0.095 * s), (z - c * 0.50, y - 0.085 * s)]
     v2, f2, uv2 = fin(pl, x, 0.007)
     add(g, 'end', v2, f2, uv2, angle=20, twin=True)
     # "oqqush bo'yni" oyoqlar: kuzovdan oldinga ko'tarilib, qanotni ustidan ushlaydi
     y0 = body.top(leg_x, foot)
-    L, R = ribbon([(foot, y0 - 0.012), (foot - 0.05, y0 + (y - y0) * 0.75), (z - c * 0.62, y + 0.115), (z + c * 0.02, y + 0.012)], (0.105, 0.05))
+    L, R = ribbon([(foot, y0 - 0.012), (foot - 0.05 * s, y0 + (y - y0) * 0.75), (z - c * 0.62, y + 0.115 * s), (z + c * 0.02, y + 0.012)], (0.105 * s, 0.05 * s))
     v, f, uv = plate(L, R, leg_x, 0.012)
     add(g, 'leg', v, f, uv, 'black', 20, twin=True)
     # tovon: kuzov yuzasiga yopishgan plastinka
-    zz = np.linspace(foot - 0.085, foot + 0.085, 8)
+    zz = np.linspace(foot - 0.085 * s, foot + 0.085 * s, 8)
     prof = [[(-0.026, -0.006), (0.026, -0.006), (0.026, 0.006), (0.022, 0.009), (-0.022, 0.009), (-0.026, 0.006)]] * 8
     P = np.array([[leg_x, body.top(leg_x, q), q] for q in zz])
     slope = np.array([[1.0, (body.top(leg_x + 0.026, q) - body.top(leg_x - 0.026, q)) / 0.052, 0] for q in zz])
@@ -155,31 +159,31 @@ def gt_wing(g, body, span, chord, y, z, leg_x, foot):
     print('oyoq', round(y0, 3), 'qanot', y)
 
 
-def dual(g, body):
-    """Tom qanoti: uzaytirilgan lab ustida ikkinchi plastinka, orasida ustunchalar va yon qanotchalar."""
-    v, f, uv = tail(body, 0.16, 0.022, 0.115, thick=0.012)
+def dual(g, body, s=1.0):
+    """Tom qanoti: uzaytirilgan lab ustida ikkinchi plastinka, orasida ustunchalar va yon qanotchalar. s — o'lcham."""
+    v, f, uv = tail(body, 0.16 * s, 0.022 * s, 0.115 * s, thick=0.012)
     add(g, 'base', v, f, uv)
     m = len(body.x) // 2
     z, y = body.z[m], body.top(0.1, body.z[m] - 0.02)
     # ustki plastinka kuzov qirrasining egriligiga ergashadi
     k = np.abs(body.x) / body.x[-1]
-    P = np.stack([body.x, [body.top(abs(x) * 0.97, q - 0.03) for x, q in zip(body.x, body.z)], body.z + 0.055], 1)
-    P[:, 1] = smooth(P[:, 1:2], 12)[:, 0] + 0.088 - 0.03 * smoothstep(0.75, 1, k)
-    ch = 0.17 * (1 - 0.25 * smoothstep(0.7, 1, k))
+    P = np.stack([body.x, [body.top(abs(x) * 0.97, q - 0.03) for x, q in zip(body.x, body.z)], body.z + 0.055 * s], 1)
+    P[:, 1] = smooth(P[:, 1:2], 12)[:, 0] + 0.088 * s - 0.03 * s * smoothstep(0.75, 1, k)
+    ch = 0.17 * s * (1 - 0.25 * smoothstep(0.7, 1, k))
     prof = []
     for c in ch:
         a = math.radians(9)
         prof.append([(u * math.cos(a) - w * math.sin(a), u * math.sin(a) + w * math.cos(a)) for u, w in foil(c, 0.1, 0.03) - [c / 2, 0]])
     v, f, uv = sweep(P, np.tile([0, 0, 1.0], (57, 1)), np.tile(UP, (57, 1)), prof)
     add(g, 'upper', v, f, uv, angle=40)
-    for j, x in enumerate((0.13, 0.36)):
+    for j, x in enumerate((0.13 * s, 0.36 * s)):
         zp, yp = np.interp(x, body.x, P[:, 2]), np.interp(x, body.x, P[:, 1])
-        yb = body.top(x, zp - 0.085)
-        v, f, uv = fin([(zp - 0.12, yb - 0.004), (zp + 0.05, yb - 0.004), (zp + 0.035, yp - 0.002), (zp - 0.05, yp - 0.002)], x, 0.009)
+        yb = body.top(x, zp - 0.085 * s)
+        v, f, uv = fin([(zp - 0.12 * s, yb - 0.004), (zp + 0.05 * s, yb - 0.004), (zp + 0.035 * s, yp - 0.002), (zp - 0.05 * s, yp - 0.002)], x, 0.009)
         add(g, f'post_{j}', v, f, uv, 'black', 20, twin=True)
     x = body.x[-1]
     zp, yp = P[-1, 2], P[-1, 1]
-    v, f, uv = fin([(zp - 0.15, yp - 0.075), (zp - 0.075, yp + 0.012), (zp + 0.09, yp + 0.035), (zp + 0.10, yp - 0.02), (zp + 0.02, yp - 0.10), (zp - 0.10, yp - 0.10)], x + 0.002, 0.008)
+    v, f, uv = fin([(zp + a * s, yp + b * s) for a, b in ((-0.15, -0.075), (-0.075, 0.012), (0.09, 0.035), (0.10, -0.02), (0.02, -0.10), (-0.10, -0.10))], x + 0.002, 0.008)
     add(g, 'side', v, f, uv, 'trim', 20, twin=True)
 
 
@@ -198,7 +202,7 @@ for car, c in CARS.items():
         v, f, uv = tail(body, *c['duck'], thick=0.012, flat=0.12)
         add(g, 'duck', v, f, uv)
     else:
-        dual(g, body)
+        dual(g, body, c['dual'])
     groups.append(g)
     g = group(c['id'] + '-qanot-gt')
     gt_wing(g, body, **c['gt'])

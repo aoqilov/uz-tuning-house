@@ -1,0 +1,19 @@
+{
+  "slot": "skirts",
+  "label": "Race ostona",
+  "desc": "Ikki qavatli, orqa g'ildirak oldida tik qanotcha",
+  "price": 5400000,
+  "materials": {
+    "trim": "trim",
+    "black": "black"
+  },
+  "source": {
+    "author": "DragSpeed42 (o'zimiz yasadik, tools/blender/make_matiz_aero.py)",
+    "license": "loyihaniki"
+  },
+  "cars": {
+    "matiz": {
+      "fit": {}
+    }
+  }
+}

@@ -1,0 +1,40 @@
+{
+  "slot": "lights",
+  "label": "Qora linza",
+  "desc": "Qora ichki qism, bitta yirik linza, xrom halqa",
+  "price": 3200000,
+  "materials": {
+    "plastic": "plastic",
+    "chrome": "chrome",
+    "smoked": "smoked",
+    "drl": "drl",
+    "lens": "original",
+    "clear": "original"
+  },
+  "source": {
+    "author": "DragSpeed42 (o'zimiz yasadik, tools/blender/make_matiz_lamps.py)",
+    "license": "loyihaniki"
+  },
+  "cars": {
+    "matiz": {
+      "fit": {},
+      "hide": [
+        {
+          "mats": [
+            "HeadLED"
+          ]
+        },
+        {
+          "mats": [
+            "LampChrome",
+            "HeadGlass"
+          ],
+          "box": [
+            [-0.72, 0.55, -1.7],
+            [0.72, 0.85, -1.2]
+          ]
+        }
+      ]
+    }
+  }
+}

@@ -2,7 +2,7 @@
 //   npm run model:shot -- --part <id>                    shu detal tushadigan hamma mashinada
 //   npm run model:shot -- --car malibu --view home,rims  mashinaning o'zi
 //   --cars a,b  --view v1,v2 (data.js → VIEWS)  --set '{"paint":"#b5121b"}'  --muhit studiya  --stock (yonida zavod holati)
-//   --cam "x,y,z>x,y,z" (aniq kamera, bir nechtasi ";" bilan)  --hud (interfeys bilan)  --out fayl.jpg
+//   --cam "x,y,z>x,y,z" (aniq kamera, bir nechtasi ";" bilan)  --hud (interfeys bilan)  --chiroq (faralar yoniq)  --out fayl.jpg
 import { spawn, spawnSync } from 'node:child_process'
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
@@ -60,6 +60,7 @@ async function shoot(id, stock) {
       ok = (await ev(`!!window.__three&&!document.querySelector('.loader,.loader-mini')&&${need}`)) ? ok + 1 : 0
     if (ok < 3) log.push(`45 s ichida to'liq yuklanmadi [sahna, yuklovchi, detal]: ${await ev(state)}`)
     console.log(`${id}: ${((Date.now() - t0) / 1000).toFixed(0)} s da yuklandi`)
+    if (a.chiroq) await ev('__store.getState().lights || __store.getState().toggleLights()')
     await sleep(2500) // rang va podveska silliq o'tib bo'lsin
     if (!a.hud) await ev(`document.head.insertAdjacentHTML('beforeend','<style>.hud{display:none!important}</style>')`)
     const known = S.viewsFor(car)

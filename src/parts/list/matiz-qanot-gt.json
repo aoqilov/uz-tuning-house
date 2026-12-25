@@ -1,0 +1,19 @@
+{
+  "slot": "spoiler",
+  "label": "GT qanot",
+  "desc": "Tomdagi poyga qanoti, «oqqush bo'yin» oyoqlarda",
+  "price": 6900000,
+  "materials": {
+    "trim": "trim",
+    "black": "black"
+  },
+  "source": {
+    "author": "DragSpeed42 (o'zimiz yasadik, tools/blender/make_wings.py)",
+    "license": "loyihaniki"
+  },
+  "cars": {
+    "matiz": {
+      "fit": {}
+    }
+  }
+}

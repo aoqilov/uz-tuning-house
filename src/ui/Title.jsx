@@ -48,7 +48,7 @@ export function Title() {
 
   return (
     <div className={`tt${active ? ' wait' : ''}`}>
-      <h1><b>UZ</b> Tuning House</h1>
+      <h1><b>Drag</b>Speed42</h1>
       <div className="tt-low">
         <section className="tt-need" aria-labelledby="tt-need">
           <h2 id="tt-need">Ogohlantirish: barqaror ishlashi uchun tizim talablari</h2>

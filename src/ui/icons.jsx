@@ -126,6 +126,7 @@ const Wheel = ({ grip = G, top, spokes = G, hub = G, ring, stitch, marker }) => 
 )
 
 const ICONS = {
+  lights: (<><circle cx="25" cy="24" r="19" fill={G} /><circle cx="25" cy="24" r="15" fill="none" stroke="#fff" strokeWidth="3.4" /><circle cx="25" cy="24" r="7.5" fill="#fff" /><path d="M49 13 59 9M51 24H62M49 35 59 39" stroke="#fff" strokeWidth="4" strokeLinecap="round" /></>),
   // kuchaytirish
   power: (<><path d="M20 4H44V20H20Z" fill="#fff" /><path d="M20 9H44M20 14H44" stroke="#3a4042" strokeWidth="2" /><path d="M28 20H36L39 33H25Z" fill={G} /><circle cx="32" cy="38" r="8" fill="#fff" /><circle cx="32" cy="38" r="3.5" fill="#3a4042" /></>),
   chip: (<><path d="M22 4V44M32 4V44M42 4V44M12 14H52M12 24H52M12 34H52" stroke={G} strokeWidth="3" /><rect x="17" y="9" width="30" height="30" rx="3" fill="#fff" /><rect x="24" y="16" width="16" height="16" rx="1.5" fill="#3a4042" /></>),
@@ -137,6 +138,7 @@ const ICONS = {
   // asosiy menyu
   race: (<><path d="M11 3V46" stroke={G} strokeWidth="4" strokeLinecap="round" />{[0, 1, 2, 3, 4].flatMap((i) => [0, 1, 2].map((j) => <rect key={`${i}${j}`} x={14 + i * 8} y={5 + j * 8} width="8" height="8" fill={(i + j) % 2 ? '#3a4042' : '#fff'} />))}</>),
   wrench: (<path d="M53 8A11 11 0 0 0 38.5 19.5L17 35A6 6 0 1 0 24 43L43 25.5A11 11 0 0 0 57 13L50 17 45.5 12.5Z" fill="#fff" stroke="#3a4042" strokeWidth="1" />),
+  online: (<><circle cx="32" cy="24" r="21" fill="#fff" /><path d="M11 24H53M32 3V45M32 3Q15 24 32 45M32 3Q49 24 32 45M15 13H49M15 35H49" fill="none" stroke="#3a4042" strokeWidth="2.2" /><circle cx="13" cy="12" r="7" fill={G} stroke="#fff" strokeWidth="2" /><circle cx="52" cy="36" r="7" fill={G} stroke="#fff" strokeWidth="2" /></>),
   friends: (<><circle cx="44" cy="15" r="7" fill={G} /><path d="M32 42Q32 25 44 25T56 42Z" fill={G} /><circle cx="24" cy="14" r="9" fill="#fff" /><path d="M8 45Q8 26 24 26T40 45Z" fill="#fff" /></>),
   settings: (<>{[0, 45, 90, 135].map((a) => <rect key={a} x="27.5" y="2" width="9" height="44" rx="2" fill="#fff" transform={`rotate(${a} 32 24)`} />)}<circle cx="32" cy="24" r="16" fill="#fff" /><circle cx="32" cy="24" r="7" fill="#3a4042" /></>),
   quit: (<><path d="M14 3H38V45H14Z" fill={G} /><path d="M18 7 32 11V45H18Z" fill="#3a4042" /><path d="M36 20H48V13L60 24 48 35V28H36Z" fill="#fff" /></>),

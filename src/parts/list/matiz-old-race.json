@@ -1,0 +1,20 @@
+{
+  "slot": "front",
+  "label": "Race splitter",
+  "desc": "Katta splitter, mo'ylov qanotchalar, LED chiziq",
+  "price": 7600000,
+  "materials": {
+    "trim": "trim",
+    "black": "black",
+    "drl": "drl"
+  },
+  "source": {
+    "author": "DragSpeed42 (o'zimiz yasadik, tools/blender/make_matiz_aero.py)",
+    "license": "loyihaniki"
+  },
+  "cars": {
+    "matiz": {
+      "fit": {}
+    }
+  }
+}

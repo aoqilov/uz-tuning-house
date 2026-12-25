@@ -1,5 +1,9 @@
 node_modules
 dist
+# server: bot tokeni va akkauntlar bazasi — hech qachon git'ga kirmaydi
+/server/.env
+/deploy/.env
+/server/data/
 # asl (siqilmagan) modellar — katta va litsenziyali
 /models/
 # foydalanuvchi tashlaydigan fayllar (ishlab bo'lingach models/ ga ko'chadi)

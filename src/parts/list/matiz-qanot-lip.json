@@ -1,0 +1,18 @@
+{
+  "slot": "spoiler",
+  "label": "Tom labi",
+  "desc": "Orqa oyna ustidagi kichik lab",
+  "price": 1700000,
+  "materials": {
+    "trim": "trim"
+  },
+  "source": {
+    "author": "DragSpeed42 (o'zimiz yasadik, tools/blender/make_wings.py)",
+    "license": "loyihaniki"
+  },
+  "cars": {
+    "matiz": {
+      "fit": {}
+    }
+  }
+}

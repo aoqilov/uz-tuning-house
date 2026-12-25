@@ -1,0 +1,18 @@
+# Bazaning kunlik nusxasi: vaqti — uz-backup.timer, saqlash muddati — server/backup.mjs
+[Unit]
+Description=DragSpeed42 bazasining zaxira nusxasi
+
+[Service]
+Type=oneshot
+User=uz
+Group=uz
+WorkingDirectory=/srv/uz/current
+Environment=DB_FILE=/srv/uz/data/uz.db BACKUP_DIR=/srv/uz/backup
+ExecStart=/usr/local/bin/node --disable-warning=ExperimentalWarning server/backup.mjs
+UMask=0077
+ProtectSystem=strict
+ReadWritePaths=/srv/uz/data /srv/uz/backup
+ProtectHome=yes
+PrivateTmp=yes
+NoNewPrivileges=yes
+CapabilityBoundingSet=

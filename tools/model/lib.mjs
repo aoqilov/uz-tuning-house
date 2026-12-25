@@ -273,6 +273,7 @@ export function autoFit(doc, slotId, slot, car, { rot, size, scale } = {}) {
   else if (slotId === 'skirts') side(), (pos[2] = mid - c.z), (pos[1] = bottom(mid - 0.5, mid + 0.5, car.halfW * 0.88) - b.min.y)
   else if (slotId === 'spoiler') (pos[2] = max.z - 0.08 - b.max.z), (pos[1] = car.heightAt(0, max.z - 0.08 - s.z / 2) - b.min.y)
   else if (slotId === 'hood') (pos[2] = min.z + 0.2 - b.min.z), (pos[1] = car.heightAt(0, min.z + 0.2 + s.z / 2) + 0.01 - b.max.y)
+  else if (slotId === 'lights') (pos[2] = min.z + 0.05 - b.min.z), (pos[1] = max.y * 0.48 - c.y)
   else if (slotId === 'roof') (pos[2] = 0.25 - c.z), (pos[1] = car.heightAt(0, 0.25) - b.min.y)
   else if (slotId === 'mirrors') side(), (pos[2] = -0.6 - c.z), (pos[1] = max.y * 0.62 - c.y)
   else side(), (pos[2] = mid - c.z), (pos[1] = car.wheels.fl.radius - c.y)

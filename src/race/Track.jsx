@@ -151,7 +151,7 @@ export const facadeTexture = () =>
 // Yon to'siqdagi bannerlar: 1 tekstura = 48 × 1.1 m
 const bannerTexture = () =>
   texture(4096, 96, (g, w, h) => {
-    const list = [['UZ TUNING HOUSE', '#11151a', '#d3ef8a'], ['1000 M DRAG', '#b9d532', '#11151a'], ['TOSHKENT TUNI', '#14213f', '#ffffff'], ['NITRO', '#c4212f', '#ffffff'], ['UZ TUNING HOUSE', '#e9edf0', '#11151a'], ['TEZKOR', '#e28a1c', '#11151a']]
+    const list = [['DRAGSPEED42', '#11151a', '#d3ef8a'], ['1000 M DRAG', '#b9d532', '#11151a'], ['TOSHKENT TUNI', '#14213f', '#ffffff'], ['NITRO', '#c4212f', '#ffffff'], ['DRAGSPEED42', '#e9edf0', '#11151a'], ['TEZKOR', '#e28a1c', '#11151a']]
     const s = w / list.length
     list.forEach(([t, bg, fg], i) => {
       g.fillStyle = bg
@@ -488,7 +488,7 @@ export function Track({ length }) {
     sky.wrapS = THREE.RepeatWrapping
     return {
       road: roadTexture(), facade: facadeTexture(), banner: bannerTexture(), nums: numbersTexture(), sky,
-      start: gateTexture('START', 'UZ TUNING HOUSE', '#d3ef8a'), check: checker(26, 4),
+      start: gateTexture('START', 'DRAGSPEED42', '#d3ef8a'), check: checker(26, 4),
     }
   })
   const { finish } = keep(`marra-${length}`, () => ({ finish: gateTexture('MARRA', `${Math.round(length)} METR`, '#ff5a4a') }))

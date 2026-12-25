@@ -1,4 +1,5 @@
-import { TRACK } from './sim'
+import { SITE } from '../licences.js'
+import { TRACK } from './sim.js'
 
 // ─────────────────────────────────────────────────────────────────────────────
 //  Trassalar, masofalar va polosalar. Yo'lning o'zi doim 4 polosali, polosalar joyidan siljimaydi;
@@ -39,15 +40,18 @@ export const walls = (players) => [laneX(players - 1, players) - LANE_W / 2 - SH
 
 /* ── Reklama joylari ── Brend topilsa, shu ro'yxatga uning yozuvi va ranglari qo'yiladi ── */
 
-const FREE = "BU YERDA SIZNING BREND REKLAMANGIZ BO'LISHI MUMKIN"
+// Notijoriy saytda reklama joyi taklif qilinmaydi: mashina modellarining sharti (licences.js)
+const own = SITE === 'notijoriy'
+const FREE = own ? 'DRAG POYGA: 402 VA 1000 METR' : "BU YERDA SIZNING BREND REKLAMANGIZ BO'LISHI MUMKIN"
+const FREE_3 = own ? ['DRAGSPEED42', 'DRAG POYGA', '402 VA 1000 METR'] : ['BU YERDA SIZNING', 'BREND REKLAMANGIZ', "BO'LISHI MUMKIN"]
 export const ADS = [
   { text: FREE, bg: '#c9e24a', fg: '#11151a' },
-  { text: 'UZ TUNING HOUSE', bg: '#11151a', fg: '#d3ef8a' },
+  { text: 'DRAGSPEED42', bg: '#11151a', fg: '#d3ef8a' },
   { text: FREE, bg: '#eef1f3', fg: '#14213f' },
   { text: FREE, bg: '#c4212f', fg: '#ffffff' },
 ]
 // Katta shchitlar: qatorlari alohida
 export const BOARDS = [
-  { lines: ['BU YERDA SIZNING', 'BREND REKLAMANGIZ', "BO'LISHI MUMKIN"], bg: '#c9e24a', fg: '#11151a' },
-  { lines: ['BU YERDA SIZNING', 'BREND REKLAMANGIZ', "BO'LISHI MUMKIN"], bg: '#14213f', fg: '#ffffff' },
+  { lines: FREE_3, bg: '#c9e24a', fg: '#11151a' },
+  { lines: FREE_3, bg: '#14213f', fg: '#ffffff' },
 ]

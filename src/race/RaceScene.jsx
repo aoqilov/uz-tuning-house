@@ -6,10 +6,10 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { CARS, VIEWS } from '../data'
 import { Car } from '../scene/Car'
 import { texture } from '../scene/NightStreet'
-import { CarStore, useActiveCar, useStore } from '../store'
+import { CarStore, useStore } from '../store'
 import { bakeCar } from './bake'
 import { createEngines, createRain, raceSfx } from './engine'
-import { live, onRace, tick, useRace } from './race'
+import { live, onRace, tick, useRace, useRaceCar } from './race'
 import { RaceLights, SKY, STEP, Track, freeTracks } from './Track'
 import { Street } from './Street'
 import { DAY, DayLights, Highway } from './Highway'
@@ -77,6 +77,7 @@ function Warmup({ cars, baked, wet, onSolid }) {
     useRace.getState().setReady(false) // quruq kartadan namga o'tilganda ham mashinalar qayta tayyorlanadi
     return () => {
       s.current.step = 'off'
+      useRace.getState().setReady(false) // yangi raqibning modeli hali yuklanayotgan bo'lishi mumkin
       group.visible = true
       list.forEach((b) => b?.dispose())
       list.length = 0
@@ -508,7 +509,10 @@ function Reveal({ children }) {
       group.visible = true
       useRace.setState({ laid: true })
     })
-    return () => void (alive = false)
+    return () => {
+      alive = false
+      useRace.setState({ laid: false })
+    }
   }, [gl, scene, camera])
   return <group ref={ref}>{children}</group>
 }
@@ -519,26 +523,28 @@ function RainRig({ players }) {
 }
 
 export function RaceScene() {
-  const car = useActiveCar()
+  const car = useRaceCar()
+  const own = useRace((s) => s.own)
   const rivals = useRace((s) => s.rivals)
   const track = useRace((s) => s.track)
   const length = useRace((s) => s.length)
   const onMap = useRace((s) => s.phase === 'map')
+  const online = useRace((s) => s.online)
   const { max, day, wet, lights = !day } = TRACKS[track]
   const world = WORLDS[track]
   const players = rivals.length + 1
   // raqibda ochiladigan eshik va tiniq salon kerak emas: ancha tez yuklanadi va yengil chiziladi
   const others = useMemo(
     () =>
-      rivals.map(({ id, store }) => ({
+      rivals.map(({ id, store, key }) => ({
         store,
         car: { ...CARS.find((x) => x.id === id), doors: undefined, cabin: undefined, steer: undefined, audio: undefined },
-        key: `${id}|${store.getState().build.plateText}`, // har yangi raqib (yoki uning yangi tuningi) — noldan
+        key: key ?? `${id}|${store.getState().build.plateText}`, // har yangi raqib (yoki uning yangi tuningi) — noldan
       })),
     [rivals],
   )
   const all = useMemo(() => [car, ...others.map((o) => o.car)], [car, others])
-  const key = others.map((o) => o.key).join()
+  const key = [own?.key, ...others.map((o) => o.key)].join()
   const scene = useThree((s) => s.scene)
   const shown = onMap ? max : Math.max(2, players) // karta ekranida to'siqlar eng keng holatda
   const cars = useRef()
@@ -547,7 +553,7 @@ export function RaceScene() {
 
   useEffect(() => freeTracks, [])
   // raqiblarning do'koni alohida: chiroqlari ham trassaga qarab yoqiladi
-  useLayoutEffect(() => rivals.forEach(({ store }) => store.setState({ lights, daylight: !!day })), [rivals, day, lights])
+  useLayoutEffect(() => [own, ...rivals].forEach((r) => r?.store.setState({ lights, daylight: !!day })), [own, rivals, day, lights])
   useLayoutEffect(() => {
     const was = useStore.getState().lights
     useStore.setState({ lights, daylight: !!day, wet: !!wet })
@@ -576,10 +582,12 @@ export function RaceScene() {
         </Reveal>
       </Suspense>
       <RaceSun car={car} players={Math.max(2, players)} world={world} />
-      {others.length > 0 && (
+      {(others.length > 0 || online) && (
         <Suspense fallback={null}>
           <group ref={cars}>
-            <Racer index={0} car={car} x={laneX(0, players)} baked={baked} solid={solid} />
+            <CarStore.Provider key={own?.key} value={own?.store ?? null}>
+              <Racer index={0} car={car} x={laneX(0, players)} baked={baked} solid={solid} />
+            </CarStore.Provider>
             {others.map((o, i) => (
               <CarStore.Provider key={`${i}|${o.key}`} value={o.store}>
                 <Racer index={i + 1} car={o.car} x={laneX(i + 1, players)} baked={baked} solid={solid} />

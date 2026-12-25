@@ -339,7 +339,7 @@ export function Street({ length, players }) {
     sky.wrapS = THREE.RepeatWrapping
     return {
       road: roadTexture(), ...Object.fromEntries(Object.entries(FACADES).map(([k, make]) => [k, make()])),
-      ads: adsTexture(), signs: boardsTexture(), nums: numbersTexture(), sky, check: checker(46, 4), start: gateTexture('START', 'UZ TUNING HOUSE', '#d3ef8a'),
+      ads: adsTexture(), signs: boardsTexture(), nums: numbersTexture(), sky, check: checker(46, 4), start: gateTexture('START', 'DRAGSPEED42', '#d3ef8a'),
     }
   })
   const { finish } = keep(`marra-${length}`, () => ({ finish: gateTexture('MARRA', `${Math.round(length)} METR`, '#ff5a4a') }))
